@@ -4,7 +4,7 @@ import RNFS from 'react-native-fs';
 export type RoomLayout = {
   width: number;
   length: number;
-  items: Array<{ id: string; slug?: string; name?: string; x: number; y: number; z: number; rotation: number }>;
+  items: Array<{ id: string; productVariantId?: string; slug?: string; name?: string; x: number; y: number; z: number; rotation: number }>;
 };
 
 export type LocalDesign = {

@@ -66,6 +66,7 @@ model CustomerAvatar {
 enum MediaUploadKind {
   IMAGE
   VIDEO
+  MODEL
 }
 
 model MediaUpload {
@@ -526,6 +527,37 @@ model Product {
   @@map("products")
 }
 
+enum SimilarProductsCohort {
+  control
+  treatment
+}
+
+enum SimilarProductsEventKind {
+  impression
+  click
+  add_to_cart
+  request
+}
+
+model SimilarProductsEvent {
+  id            String                   @id @db.Uuid
+  sessionId     String                   @map("session_id") @db.Uuid
+  cohort        SimilarProductsCohort
+  kind          SimilarProductsEventKind
+  productId     String                   @map("product_id") @db.Uuid
+  variantId     String?                  @map("variant_id") @db.Uuid
+  rank          Int?
+  ruleVersion   String?                  @map("rule_version") @db.VarChar(64)
+  outcome       String?                  @db.VarChar(12)
+  durationMs    Int?                     @map("duration_ms")
+  occurredAt    DateTime                 @map("occurred_at") @db.Timestamptz(3)
+  receivedAt    DateTime                 @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@index([receivedAt])
+  @@index([sessionId, cohort, kind, variantId, occurredAt], map: "similar_products_event_attribution_idx")
+  @@map("similar_products_events")
+}
+
 model ProductCareItem {
   id           String   @id @default(uuid()) @db.Uuid
   productId    String   @db.Uuid
@@ -628,6 +660,7 @@ model ARProductAsset {
   modelUrl     String
   usdzUrl      String?
   dimensionsMm Json
+  dimensionsVerified Boolean  @default(false)
   placement    String
   isPublished  Boolean        @default(false)
   createdAt    DateTime       @default(now())
@@ -1036,6 +1069,7 @@ enum OrderStatus {
   SHIPPED
   DELIVERED
   CANCELLED
+  RETURNED
 }
 
 enum PaymentStatus {
@@ -1092,12 +1126,20 @@ enum ReturnStatus {
 enum RemarkType {
   NOTE
   CALL
+  CALL_ATTEMPT
+  CALL_SUCCESS
+  CALL_FAILED
+  SMS_SENT
+  CUSTOMER_MESSAGE
+  ADMIN_MESSAGE
 }
 
 enum CallStatus {
   ANSWERED
   NO_ANSWER
   BUSY
+  SWITCHED_OFF
+  WRONG_NUMBER
 }
 
 enum TrackingSource {
@@ -1151,10 +1193,44 @@ model District {
   divisionId String   @db.Uuid
   division   Division @relation(fields: [divisionId], references: [id])
   thanas     Thana[]
+  storeLocations StoreLocation[]
 
   @@unique([divisionId, name])
   @@index([divisionId])
   @@map("districts")
+}
+
+enum StoreLocationType {
+  NESTT_SHOWROOM
+  FLAGSHIP_STORE
+  AUTHORIZED_DEALER
+  SERVICE_CENTRE
+}
+
+model StoreLocation {
+  id             String            @id @default(uuid()) @db.Uuid
+  type           StoreLocationType
+  title          String            @db.VarChar(180)
+  slug           String            @unique @db.VarChar(200)
+  showroomCode   String?           @unique @map("showroom_code") @db.VarChar(40)
+  email          String?           @db.VarChar(255)
+  districtId     String            @db.Uuid
+  location       String            @db.Text
+  number         String?           @db.VarChar(30)
+  openCloseRange String?           @map("open_close_range") @db.VarChar(180)
+  mapUrl         String            @map("map_url") @db.Text
+  mapEmbedUrl    String?           @map("map_embed_url") @db.Text
+  latitude       Decimal?          @db.Decimal(9, 6)
+  longitude      Decimal?          @db.Decimal(9, 6)
+  sortOrder      Int               @default(0) @map("sort_order")
+  isActive       Boolean           @default(true) @map("is_active")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+  district       District          @relation(fields: [districtId], references: [id], onDelete: Restrict)
+
+  @@index([type, isActive, sortOrder])
+  @@index([districtId, isActive])
+  @@map("store_locations")
 }
 
 model Thana {

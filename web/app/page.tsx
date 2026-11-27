@@ -4,5 +4,10 @@ import { getPublicSeoMetadata } from "@/lib/seo";
 
 export default async function Home() {
   const seo = await getPublicSeoMetadata("home");
-  return <><SeoStructuredData content={seo?.schema ?? null}/><NesttFurnitureHomePage /></>;
+  return (
+    <>
+      <SeoStructuredData content={seo?.schema ?? null} />
+      <NesttFurnitureHomePage />
+    </>
+  );
 }

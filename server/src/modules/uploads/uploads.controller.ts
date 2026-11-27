@@ -9,7 +9,9 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import type { MediaUpload } from '@prisma/client';
 import { UploadsService } from './uploads.service.js';
+import { ApiPolicy } from '../../common/api-policy/api-policy.js';
 
 function byteRange(header: string, size: number) {
   const match = /^bytes=(\d*)-(\d*)$/.exec(header);
@@ -24,6 +26,7 @@ function byteRange(header: string, size: number) {
 }
 
 @Controller('media')
+@ApiPolicy('public', 'public-read')
 export class UploadsController {
   constructor(private readonly uploads: UploadsService) {}
 
@@ -33,7 +36,19 @@ export class UploadsController {
     @Headers('range') range: string | undefined,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const upload = await this.uploads.published(id);
+    return this.serve(await this.uploads.published(id), range, response);
+  }
+
+  @Get('models/:file')
+  async readModel(
+    @Param('file') file: string,
+    @Headers('range') range: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return this.serve(await this.uploads.publishedModel(file), range, response);
+  }
+
+  private serve(upload: MediaUpload, range: string | undefined, response: Response) {
     const bounds = range
       ? byteRange(range, upload.size)
       : { start: 0, end: upload.size - 1 };

@@ -1,6 +1,50 @@
 import Image from "next/image";
-import { HomePageArrowRightIcon, HomePagePlayIcon } from "./nestt-furniture-home-page-icons";
+import Link from "next/link";
+import { HomePageDesignIcon } from "./nestt-furniture-home-page-icons";
+
+const showroomFeatures = [
+  { icon: "floor-plan", label: "Floor Plan View" },
+  { icon: "dimensions", label: "1:1 Dimensions" },
+  { icon: "swatches", label: "Live Swatches" },
+];
 
 export function NesttFurnitureHomePageVirtualShowroomSection() {
-  return <section className="px-5 py-12" id="showrooms"><div className="relative mx-auto flex h-[569px] max-w-[1400px] items-center overflow-hidden bg-[#171717]"><Image className="object-cover" src="/assets/figma-home/showroom.png" alt="Nestt furniture arranged in a virtual showroom" fill sizes="100vw" /><div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/35 to-black/5"/><div className="relative z-10 max-w-[650px] px-8 text-white sm:px-16"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#ff7248]">Discover Nestt, wherever you are</p><h2 className="mt-4 text-[42px] font-semibold leading-[1.12] tracking-[-0.04em]">Step Inside the Nestt Virtual Showroom</h2><p className="mt-4 max-w-[520px] text-[14px] leading-6 text-white/75">Explore thoughtfully designed spaces, see the details up close, and find pieces that feel right at home.</p><div className="mt-6 flex flex-wrap gap-3"><a className="inline-flex cursor-pointer items-center gap-3 bg-[#f15a22] px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.12em]" href="#recommended">Enter showroom <HomePageArrowRightIcon /></a><a className="inline-flex cursor-pointer items-center gap-2 border border-white/60 px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.12em]" href="#recommended"><HomePagePlayIcon /> Take a tour</a></div><p className="mt-8 text-[10px] uppercase tracking-[0.17em] text-white/70">360° walkthrough &nbsp; · &nbsp; Room-by-room inspiration &nbsp; · &nbsp; Shop as you explore</p></div></div></section>;
+  return (
+    <section id="showrooms" aria-labelledby="showroom-title" className="px-5 py-12">
+      <div className="relative isolate mx-auto max-w-[1400px] overflow-hidden border border-[#e5e5ea] bg-black text-white">
+        <div className="absolute inset-[-14px_0_-4px_-31px] -z-20">
+          <Image src="/assets/figma-home/showroom.png" alt="" fill sizes="100vw" className="object-cover opacity-50" />
+        </div>
+        <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#000,rgba(0,0,0,0.8)_50%,transparent)]" />
+        <div className="flex max-w-[672px] flex-col items-start gap-9 p-6 sm:p-10 lg:p-16">
+          <div className="grid gap-6">
+            <div className="grid justify-items-start gap-4">
+              <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-[13px] py-[5px] font-[family-name:var(--font-nestt-montserrat)] text-[10px] font-bold leading-[15px] tracking-[1px] backdrop-blur-[6px]">
+                <HomePageDesignIcon name="showroom" /> NEST 360° OMNIDIRECTIONAL SIMULATION
+              </p>
+              <h2 id="showroom-title" className="pt-px text-[34px] font-bold leading-[1.2] md:text-[48px]">
+                Step Inside the Nestt<br className="hidden md:block" /> Virtual Showroom
+              </h2>
+            </div>
+            <p className="text-sm leading-5 text-white/80">
+              Walk freely through our multi-level architectural flagship pavilion without<br className="hidden xl:block" /> leaving your desk. Inspect scale, examine CNC robotic joints up close,<br className="hidden xl:block" /> and swap fabric finishes seamlessly in real time.
+            </p>
+          </div>
+          <div className="grid w-full justify-items-start gap-4">
+            <Link href="/room-planner" className="inline-flex h-[52px] items-center gap-2.5 bg-[#f15a22] px-6 text-base font-semibold leading-6 hover:bg-[#d74a15]">
+              <span className="grid size-6 place-items-center"><HomePageDesignIcon name="showroom-3d" /></span> Enter Showroom
+            </Link>
+            <p className="flex items-center gap-2 font-[family-name:var(--font-nestt-montserrat)] text-xs leading-4 tracking-[0.6px] text-white/70">
+              <HomePageDesignIcon name="headset" /> META QUEST &amp; WEB BROWSER COMPATIBLE
+            </p>
+          </div>
+          <ul className="grid w-full gap-x-4 gap-y-3 border-t border-white/15 pt-[23px] font-[family-name:var(--font-nestt-montserrat)] text-xs font-semibold leading-4 text-white/90 sm:grid-cols-3">
+            {showroomFeatures.map(({ icon, label }) => (
+              <li className="flex items-center gap-2" key={icon}><HomePageDesignIcon name={icon} />{label}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
 }

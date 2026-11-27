@@ -43,12 +43,15 @@ import type {
 } from './dto/auth.schemas.js';
 import { AuthService } from './auth.service.js';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
+import { ApiPolicy } from '../../common/api-policy/api-policy.js';
+import { clientIp } from '../../common/api-policy/request-identity.js';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Post('email/signup')
+  @ApiPolicy('guest', 'auth-send')
   @HttpCode(HttpStatus.ACCEPTED)
   signupEmail(
     @Body(new ZodValidationPipe(emailSignupSchema)) body: EmailSignup,
@@ -57,20 +60,22 @@ export class AuthController {
     return this.auth.signupEmail(
       body.email,
       body.password,
-      req.ip ?? 'unknown',
+      clientIp(req),
     );
   }
 
   @Post('email/resend-verification')
+  @ApiPolicy('guest', 'auth-send')
   @HttpCode(HttpStatus.ACCEPTED)
   resendEmail(
     @Body(new ZodValidationPipe(emailOnlySchema)) body: EmailOnly,
     @Req() req: Request,
   ) {
-    return this.auth.resendEmailVerification(body.email, req.ip ?? 'unknown');
+    return this.auth.resendEmailVerification(body.email, clientIp(req));
   }
 
   @Post('email/verify')
+  @ApiPolicy('guest', 'auth-verify')
   verifyEmail(
     @Body(new ZodValidationPipe(verifyEmailSchema)) body: VerifyEmail,
     @Req() req: Request,
@@ -79,29 +84,32 @@ export class AuthController {
       body.email,
       body.code,
       body.password,
-      req.ip ?? 'unknown',
+      clientIp(req),
     );
   }
 
   @Post('email/login')
+  @ApiPolicy('guest', 'auth-verify')
   @HttpCode(HttpStatus.OK)
   loginEmail(
     @Body(new ZodValidationPipe(emailLoginSchema)) body: EmailLogin,
     @Req() req: Request,
   ) {
-    return this.auth.loginEmail(body.email, body.password, req.ip ?? 'unknown');
+    return this.auth.loginEmail(body.email, body.password, clientIp(req));
   }
 
   @Post('email/forgot-password')
+  @ApiPolicy('guest', 'auth-send')
   @HttpCode(HttpStatus.ACCEPTED)
   forgotPassword(
     @Body(new ZodValidationPipe(emailOnlySchema)) body: EmailOnly,
     @Req() req: Request,
   ) {
-    return this.auth.forgotPassword(body.email, req.ip ?? 'unknown');
+    return this.auth.forgotPassword(body.email, clientIp(req));
   }
 
   @Post('email/reset-password')
+  @ApiPolicy('guest', 'auth-verify')
   resetPassword(
     @Body(new ZodValidationPipe(resetPasswordSchema)) body: ResetPassword,
     @Req() req: Request,
@@ -110,94 +118,104 @@ export class AuthController {
       body.email,
       body.code,
       body.password,
-      req.ip ?? 'unknown',
+      clientIp(req),
     );
   }
 
   @Post('phone/request-otp')
+  @ApiPolicy('guest', 'auth-send')
   @HttpCode(HttpStatus.ACCEPTED)
   requestPhone(
     @Body(new ZodValidationPipe(phoneOnlySchema)) body: PhoneOnly,
     @Req() req: Request,
   ) {
-    return this.auth.requestPhone(body.phone, req.ip ?? 'unknown');
+    return this.auth.requestPhone(body.phone, clientIp(req));
   }
 
   @Post('phone/verify-otp')
+  @ApiPolicy('guest', 'auth-verify')
   @HttpCode(HttpStatus.OK)
   verifyPhone(
     @Body(new ZodValidationPipe(phoneCodeSchema)) body: PhoneCode,
     @Req() req: Request,
   ) {
-    return this.auth.verifyPhone(body.phone, body.code, req.ip ?? 'unknown');
+    return this.auth.verifyPhone(body.phone, body.code, clientIp(req));
   }
 
   @Post('customer/phone/signup')
+  @ApiPolicy('guest', 'auth-send')
   @HttpCode(HttpStatus.ACCEPTED)
   requestCustomerSignup(
     @Body(new ZodValidationPipe(phoneOnlySchema)) body: PhoneOnly,
     @Req() req: Request,
   ) {
-    return this.auth.requestCustomerPhoneSignup(body.phone, req.ip ?? 'unknown');
+    return this.auth.requestCustomerPhoneSignup(body.phone, clientIp(req));
   }
 
   @Post('customer/phone/signup/verify')
+  @ApiPolicy('guest', 'auth-verify')
   @HttpCode(HttpStatus.OK)
   verifyCustomerSignup(
     @Body(new ZodValidationPipe(phoneSignupVerifySchema)) body: PhoneSignupVerify,
     @Req() req: Request,
   ) {
     return this.auth.verifyCustomerPhoneSignup(
-      body.phone, body.name, body.password, body.code, req.ip ?? 'unknown',
+      body.phone, body.name, body.password, body.code, clientIp(req),
     );
   }
 
   @Post('customer/phone/login')
+  @ApiPolicy('guest', 'auth-verify')
   @HttpCode(HttpStatus.OK)
   loginCustomerPhone(
     @Body(new ZodValidationPipe(phonePasswordSchema)) body: PhonePassword,
     @Req() req: Request,
   ) {
-    return this.auth.loginCustomerPhone(body.phone, body.password, req.ip ?? 'unknown');
+    return this.auth.loginCustomerPhone(body.phone, body.password, clientIp(req));
   }
 
   @Post('customer/phone/login/request-otp')
+  @ApiPolicy('guest', 'auth-send')
   @HttpCode(HttpStatus.ACCEPTED)
   requestCustomerLoginCode(
     @Body(new ZodValidationPipe(phoneOnlySchema)) body: PhoneOnly,
     @Req() req: Request,
   ) {
-    return this.auth.requestCustomerPhoneCode(body.phone, req.ip ?? 'unknown', 'login');
+    return this.auth.requestCustomerPhoneCode(body.phone, clientIp(req), 'login');
   }
 
   @Post('customer/phone/login/verify-otp')
+  @ApiPolicy('guest', 'auth-verify')
   @HttpCode(HttpStatus.OK)
   verifyCustomerLoginCode(
     @Body(new ZodValidationPipe(phoneCodeSchema)) body: PhoneCode,
     @Req() req: Request,
   ) {
-    return this.auth.verifyCustomerPhoneCode(body.phone, body.code, req.ip ?? 'unknown');
+    return this.auth.verifyCustomerPhoneCode(body.phone, body.code, clientIp(req));
   }
 
   @Post('customer/phone/forgot-password')
+  @ApiPolicy('guest', 'auth-send')
   @HttpCode(HttpStatus.ACCEPTED)
   requestCustomerPasswordReset(
     @Body(new ZodValidationPipe(phoneOnlySchema)) body: PhoneOnly,
     @Req() req: Request,
   ) {
-    return this.auth.requestCustomerPhoneCode(body.phone, req.ip ?? 'unknown', 'reset');
+    return this.auth.requestCustomerPhoneCode(body.phone, clientIp(req), 'reset');
   }
 
   @Post('customer/phone/reset-password')
+  @ApiPolicy('guest', 'auth-verify')
   @HttpCode(HttpStatus.OK)
   resetCustomerPassword(
     @Body(new ZodValidationPipe(phoneResetPasswordSchema)) body: PhoneResetPassword,
     @Req() req: Request,
   ) {
-    return this.auth.resetCustomerPhonePassword(body.phone, body.code, body.password, req.ip ?? 'unknown');
+    return this.auth.resetCustomerPhonePassword(body.phone, body.code, body.password, clientIp(req));
   }
 
   @Post('link/email/request')
+  @ApiPolicy('authenticated', 'auth-send')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.ACCEPTED)
   requestLinkEmail(
@@ -207,11 +225,12 @@ export class AuthController {
     return this.auth.requestLinkEmail(
       req.authUserId,
       body.email,
-      req.ip ?? 'unknown',
+      clientIp(req),
     );
   }
 
   @Post('link/email/verify')
+  @ApiPolicy('authenticated', 'auth-verify')
   @UseGuards(JwtAuthGuard)
   verifyLinkEmail(
     @Body(new ZodValidationPipe(linkEmailVerifySchema)) body: LinkEmailVerify,
@@ -222,11 +241,12 @@ export class AuthController {
       body.email,
       body.code,
       body.password,
-      req.ip ?? 'unknown',
+      clientIp(req),
     );
   }
 
   @Post('link/phone/request')
+  @ApiPolicy('authenticated', 'auth-send')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.ACCEPTED)
   requestLinkPhone(
@@ -236,11 +256,12 @@ export class AuthController {
     return this.auth.requestLinkPhone(
       req.authUserId,
       body.phone,
-      req.ip ?? 'unknown',
+      clientIp(req),
     );
   }
 
   @Post('link/phone/verify')
+  @ApiPolicy('authenticated', 'auth-verify')
   @UseGuards(JwtAuthGuard)
   verifyLinkPhone(
     @Body(new ZodValidationPipe(phoneCodeSchema)) body: PhoneCode,
@@ -250,17 +271,19 @@ export class AuthController {
       req.authUserId,
       body.phone,
       body.code,
-      req.ip ?? 'unknown',
+      clientIp(req),
     );
   }
 
   @Post('token/refresh')
+  @ApiPolicy('guest', 'auth-session')
   @HttpCode(HttpStatus.OK)
   refresh(@Body(new ZodValidationPipe(refreshSchema)) body: Refresh) {
     return this.auth.refresh(body.refreshToken);
   }
 
   @Post('logout')
+  @ApiPolicy('guest', 'auth-session')
   @HttpCode(HttpStatus.OK)
   logout(@Body(new ZodValidationPipe(refreshSchema)) body: Refresh) {
     return this.auth.logout(body.refreshToken);

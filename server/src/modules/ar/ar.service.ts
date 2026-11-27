@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { SaveARDesign, UpdateARDesign } from './dto/ar-design.schemas.js';
+import { purchasableStockStatuses } from '../products/purchasable-variant.js';
 
 const editTokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -11,6 +12,10 @@ export class ARService {
   constructor(private readonly db: PrismaService) {}
 
   async catalog() {
+    const room = await this.db.attribute.findFirst({
+      where: { slug: 'room', isPublished: true, deletedAt: null },
+      select: { id: true, options: { where: { isPublished: true, deletedAt: null }, select: { id: true } } },
+    });
     const rows = await this.db.productVariant.findMany({
       where: {
         status: 'active',
@@ -24,34 +29,45 @@ export class ARService {
         },
         arAsset: { is: { isPublished: true } },
       },
-      orderBy: [{ product: { name: 'asc' } }, { name: 'asc' }],
+      orderBy: [{ product: { name: 'asc' } }, { name: 'asc' }, { id: 'asc' }],
       select: {
-        id: true, sku: true, name: true, price: true, stockQty: true,
+        id: true, sku: true, name: true, price: true, stockQty: true, stockStatus: true,
+        variantOptions: {
+          where: { attributeId: room?.id, attributeOptionId: { in: room?.options.map(({ id }) => id) ?? [] } },
+          select: { attributeOptionId: true },
+        },
         media: {
+          where: { type: { not: 'video' } },
           orderBy: [{ isPrimary: 'desc' }, { displayOrder: 'asc' }],
           take: 1,
           select: { url: true },
         },
-        product: { select: { id: true, name: true, category: { select: { name: true, slug: true } } } },
-        arAsset: { select: { modelUrl: true, dimensionsMm: true, placement: true } },
+        product: { select: { name: true, slug: true, isPriceOnRequest: true, category: { select: { name: true, slug: true } } } },
+        arAsset: { select: { modelUrl: true, usdzUrl: true, dimensionsMm: true, dimensionsVerified: true, placement: true } },
       },
     });
-    return rows.map((row) => ({
+    return rows.flatMap(({ arAsset, ...row }) => arAsset ? [{
       variantId: row.id,
       slug: row.id,
       sku: row.sku,
       name: row.product.name,
+      productSlug: row.product.slug,
       variantName: row.name,
       category: row.product.category.name,
       categorySlug: row.product.category.slug,
       price: row.price.toString(),
+      purchasable: !row.product.isPriceOnRequest && row.price.gt(0) && row.stockQty > 0 &&
+        purchasableStockStatuses.includes(row.stockStatus),
+      roomOptionIds: row.variantOptions.map(({ attributeOptionId }) => attributeOptionId),
       inStock: row.stockQty > 0,
       stockQuantity: row.stockQty,
       image: row.media[0]?.url ?? null,
-      modelUrl: row.arAsset!.modelUrl,
-      dimensionsMm: row.arAsset!.dimensionsMm,
-      placement: row.arAsset!.placement,
-    }));
+      modelUrl: arAsset.modelUrl,
+      usdzUrl: arAsset.usdzUrl,
+      dimensionsMm: arAsset.dimensionsMm,
+      dimensionsVerified: arAsset.dimensionsVerified,
+      placement: arAsset.placement,
+    }] : []);
   }
 
   async create(input: SaveARDesign, userId?: string) {
@@ -63,6 +79,7 @@ export class ARService {
         shareId,
         title: input.title,
         room: input.room as Prisma.InputJsonValue,
+        shareEnabled: input.shareEnabled,
         editTokenHash: editTokenHash(editToken),
       },
       select: { id: true, shareId: true, title: true, room: true, createdAt: true, updatedAt: true },

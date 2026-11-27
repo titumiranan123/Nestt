@@ -23,8 +23,8 @@ export default function GeneralPolicyEditor({ active, value, disabled, onChange 
   return (
     <div className="space-y-4 p-5">
       <div>
-        <h3 className="text-sm font-bold text-gray-900">{activeTab?.label}</h3>
-        <p className="mt-1 text-xs text-gray-500">Edit the policy text available to your storefront.</p>
+        <h3 className="text-base font-bold text-brand-dark">{activeTab?.label}</h3>
+        <p className="mt-1 text-sm text-gray-500">Edit the policy text available to your storefront.</p>
       </div>
       <textarea
         aria-label="Policy content"

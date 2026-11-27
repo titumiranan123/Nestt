@@ -9,7 +9,7 @@ import { ApiError, getErrorMessage } from "@/lib/api/errors";
 import { can } from "@/lib/rbac/can";
 import GeneralOrderFormat, { type OrderFormatDraft } from "./GeneralOrderFormat";
 import GeneralPolicyEditor, { policyTabs } from "./GeneralPolicyEditor";
-import SettingsHeader from "./SettingsHeader";
+import { GeneralSettingsSkeleton } from "./GeneralSettingsSkeleton";
 import { SettingsPanel } from "./SettingsPanel";
 
 const defaultFormat = { prefix: "NST-", startNumber: "1001", suffix: "" };
@@ -127,17 +127,23 @@ export default function GeneralSettingsPage() {
 
   return (
     <div className="space-y-4">
-      <SettingsHeader eyebrow="Store configuration" title="General Configuration" description="Manage storefront policies and order numbering preferences." icon={Settings} />
+      <header className="rounded-2xl border border-line bg-white px-5 py-4 shadow-sm">
+        <p className="text-xs font-bold uppercase tracking-[.16em] text-brand">Store configuration</p>
+        <h1 className="mt-1 text-[28px]/[34px] font-bold tracking-tight text-brand-dark sm:text-[32px]/[38px]">General Configuration</h1>
+        <p className="mt-1 text-sm leading-6 text-gray-500">Manage storefront policies and order numbering preferences.</p>
+      </header>
       <SettingsPanel
         title="Store Policies & Order Format"
         description="Edit each policy from its own tab and set numbering for new orders."
+        titleClassName="text-lg font-bold text-brand-dark sm:text-xl"
+        descriptionClassName="mt-1 text-sm leading-5 text-gray-500"
         action={stored && activePolicy && (
-          <button type="button" onClick={() => setPreview(true)} disabled={saving} className="inline-flex items-center gap-2 rounded-xl border border-line bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 hover:border-brand/30 hover:text-brand disabled:opacity-50">
+          <button type="button" onClick={() => setPreview(true)} disabled={saving} className="inline-flex items-center gap-2 rounded-xl border border-line bg-white px-3.5 py-2 text-sm font-semibold text-gray-700 hover:border-brand/30 hover:text-brand disabled:opacity-50">
             <Eye size={15} />Preview
           </button>
         )}
       >
-        {!stored ? (
+        {!stored && settings.isPending ? <GeneralSettingsSkeleton /> : !stored ? (
           <div className="p-5"><AdminRequestState request={settings} label="general settings" /></div>
         ) : (
           <form onSubmit={save} aria-busy={saving}>
@@ -154,7 +160,7 @@ export default function GeneralSettingsPage() {
                     tabIndex={active === id ? 0 : -1}
                     onClick={() => setActive(id)}
                     onKeyDown={(event) => navigateTabs(event, index)}
-                    className={`inline-flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2.5 text-xs font-semibold transition ${active === id ? "border-brand bg-brand text-white shadow-sm" : "border-transparent bg-white text-gray-600 hover:border-brand/20 hover:text-brand"}`}
+                    className={`inline-flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-semibold transition ${active === id ? "border-brand bg-brand text-white shadow-sm" : "border-transparent bg-white text-gray-600 hover:border-brand/20 hover:text-brand"}`}
                   >
                     <Icon size={15} />{label}
                   </button>
@@ -190,12 +196,12 @@ export default function GeneralSettingsPage() {
               )}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-gray-50/60 px-5 py-4">
-              <div className="text-xs">
+              <div className="text-sm">
                 {error && <p role="alert" className="text-red-700">{error}</p>}
                 {saved && <p role="status" className="text-green-800">General settings saved.</p>}
                 {!canEdit && <p className="text-gray-600">You have view-only access to these settings.</p>}
               </div>
-              <button type="submit" disabled={!canEdit || !dirty || saving} className="ml-auto inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50">
+              <button type="submit" disabled={!canEdit || !dirty || saving} className="ml-auto inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50">
                 {saving ? <LoaderCircle size={15} className="animate-spin" /> : <Save size={15} />}{saving ? "Saving…" : "Save changes"}
               </button>
             </div>

@@ -20,7 +20,11 @@ import type {
   CreateAdminOrder,
   CreateOrder,
   CreateOrderRemark,
+  EditAdminOrder,
+  ExportOrders,
   ListOrders,
+  OrderCourier,
+  QuoteAdminOrder,
   QuoteOrder,
   RequestReturn,
   UpdateOrderStatus,
@@ -41,8 +45,40 @@ const orderDetails = {
   payment: { include: { transactions: { orderBy: { createdAt: 'desc' as const } } } },
   statusHistories: { orderBy: { createdAt: 'asc' as const } },
   returns: { include: { item: true }, orderBy: { createdAt: 'desc' as const } },
-  remarks: { orderBy: { createdAt: 'desc' as const } },
+  remarks: { include: { createdByUser: { select: { name: true } } }, orderBy: { createdAt: 'desc' as const } },
 };
+
+function orderFilters(query: ExportOrders): Prisma.OrderWhereInput {
+  const start = (date: string) => new Date(`${date}T00:00:00+06:00`);
+  return {
+    ...(query.status && { status: query.status }),
+    ...(query.paymentStatus && { paymentStatus: query.paymentStatus }),
+    ...(query.orderSource && { orderSource: query.orderSource }),
+    ...(query.from || query.to ? { createdAt: {
+      gte: query.from ? start(query.from) : undefined,
+      lt: query.to ? new Date(start(query.to).getTime() + 86_400_000) : undefined,
+    } } : {}),
+    ...(query.search ? {
+      OR: [
+        { orderCode: { contains: query.search, mode: 'insensitive' } },
+        { shippingName: { contains: query.search, mode: 'insensitive' } },
+        { shippingPhone: { contains: query.search } },
+        { emergencyContactPhone: { contains: query.search } },
+        { guestEmail: { contains: query.search, mode: 'insensitive' } },
+        { contactEmail: { contains: query.search, mode: 'insensitive' } },
+      ],
+    } : {}),
+  };
+}
+
+function orderMetadata(metadata: Prisma.JsonValue) {
+  return metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? metadata : {};
+}
+
+export function partialPosCollection(metadata: Prisma.JsonValue) {
+  const amount = orderMetadata(metadata).posPaidAmount;
+  return new Prisma.Decimal(typeof amount === 'string' && /^\d+(\.\d{1,2})?$/.test(amount) ? amount : 0);
+}
 
 const gatewayOrder = {
   payment: { include: {
@@ -413,46 +449,154 @@ export class OrdersRepository {
     });
   }
 
-  createAdmin(fallbackCode: string, actorId: string, input: CreateAdminOrder) {
+  private async priceAdminOrder(tx: Prisma.TransactionClient, input: QuoteAdminOrder, reserveCoupon = false) {
+    const variants = await tx.productVariant.findMany({
+      where: {
+        id: { in: input.items.map(({ variantId }) => variantId) },
+        status: 'active',
+        deletedAt: null,
+        product: { is: { status: 'active', deletedAt: null } },
+      },
+      include: {
+        product: true,
+        media: { orderBy: [{ isPrimary: 'desc' }, { displayOrder: 'asc' }], take: 1 },
+      },
+    });
+    if (variants.length !== input.items.length) {
+      throw new NotFoundException('One or more products are unavailable');
+    }
+
+    const thana = !input.shippingThanaId ? null : await tx.thana.findUnique({
+      where: { id: input.shippingThanaId! },
+      include: { district: { include: { division: true } } },
+    });
+    if (input.shippingThanaId && !thana) throw new NotFoundException('Delivery area not found');
+    if (thana && !thana.isDeliverable) throw new ConflictException('Delivery is not available for this area');
+
+    const variantsById = new Map(variants.map((variant) => [variant.id, variant]));
+    const items = input.items.map((item) => {
+      const variant = variantsById.get(item.variantId);
+      if (!variant) throw new NotFoundException('One or more products are unavailable');
+      return { ...item, variant, total: variant.price.mul(item.quantity) };
+    });
+    const subTotal = items.reduce((sum, item) => sum.add(item.total), new Prisma.Decimal(0));
+    const manualDiscount = new Prisma.Decimal(input.discountAmount).toDecimalPlaces(2);
+    if (manualDiscount.greaterThan(subTotal)) {
+      throw new ConflictException('Discount cannot exceed the item subtotal');
+    }
+    const { couponId, couponDiscount } = await this.posCoupon(tx, input.couponCode, subTotal, input.phone, reserveCoupon);
+    const discountAmount = manualDiscount.add(couponDiscount);
+    if (discountAmount.greaterThan(subTotal)) throw new ConflictException('The combined discounts exceed the item subtotal.');
+    const zoneConfig = thana ? await tx.deliveryZoneConfig.findUnique({ where: { zone: thana.deliveryZone } }) : null;
+    const shippingCharge = thana ? resolveDeliveryFee(thana, zoneConfig, subTotal).fee : new Prisma.Decimal(0);
+    const totalAmount = subTotal.add(shippingCharge).sub(discountAmount);
+    return { items, thana, subTotal, couponId, couponDiscount, discountAmount, shippingCharge, totalAmount };
+  }
+
+  async quoteAdminOrder(input: QuoteAdminOrder) {
+    const { subTotal, couponDiscount, discountAmount, shippingCharge, totalAmount } = await this.priceAdminOrder(this.db, input);
+    return { subTotal, couponDiscount, discountAmount, shippingCharge, totalAmount };
+  }
+
+  async searchOfflineProducts(search: string) {
+    const limit = 12;
+    const sellable = { status: 'active', deletedAt: null } as const;
+    const options = {
+      orderBy: [{ product: { name: 'asc' } }, { sku: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        sku: true,
+        barcode: true,
+        price: true,
+        stockQty: true,
+        product: { select: {
+          name: true,
+          category: { select: { name: true } },
+          _count: { select: { variants: { where: sellable } } },
+        } },
+      },
+    } satisfies Prisma.ProductVariantFindManyArgs;
+    const where = { ...sellable, product: { is: sellable } };
+    const exactMatch = { equals: search, mode: 'insensitive' } as const;
+    const exact = await this.db.productVariant.findMany({
+      ...options,
+      where: { ...where, OR: [{ sku: exactMatch }, { barcode: exactMatch }] },
+      take: limit,
+    });
+
+    const partialMatch = { contains: search.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' } as const;
+    const related = exact.length === limit ? [] : await this.db.productVariant.findMany({
+      ...options,
+      where: {
+        ...where,
+        id: { notIn: exact.map(({ id }) => id) },
+        OR: [
+          { sku: partialMatch },
+          { barcode: partialMatch },
+          { name: partialMatch },
+          { product: { is: { name: partialMatch } } },
+        ],
+      },
+      take: limit - exact.length,
+    });
+
+    return [...exact, ...related].map((variant) => ({
+      variantId: variant.id,
+      name: variant.product._count.variants > 1
+        ? [variant.product.name, variant.name].join(' · ')
+        : variant.product.name,
+      sku: variant.sku,
+      barcode: variant.barcode,
+      category: variant.product.category.name,
+      unitPrice: Number(variant.price),
+      stock: variant.stockQty,
+    }));
+  }
+
+  private async posCoupon(tx: Prisma.TransactionClient, code: string | undefined, subtotal: Prisma.Decimal, phone?: string, redeem = false) {
+    if (!code) return { couponId: undefined, couponDiscount: new Prisma.Decimal(0) };
+    if (redeem) await tx.$queryRaw`SELECT id FROM "coupons" WHERE code = ${code.toUpperCase()} FOR UPDATE`;
+    const coupon = await tx.coupon.findUnique({ where: { code: code.toUpperCase() } });
+    if (!coupon || !coupon.isActive || (coupon.expiresAt && coupon.expiresAt <= new Date()) ||
+        (coupon.usageLimit != null && coupon.usedCount >= coupon.usageLimit)) {
+      throw new ConflictException('This coupon is unavailable.');
+    }
+    if (coupon.minOrder && subtotal.lessThan(coupon.minOrder)) throw new ConflictException('The subtotal is below the coupon minimum.');
+    if (coupon.userLimit != null) {
+      const normalized = phone ? parsePhoneNumberFromString(phone, 'BD')?.number : undefined;
+      if (!normalized) throw new BadRequestException('Enter a valid customer phone to use this coupon.');
+      const used = await tx.order.count({ where: {
+        status: { not: 'CANCELLED' }, AND: [
+          { metadata: { path: ['couponId'], equals: coupon.id } },
+          { metadata: { path: ['couponPhone'], equals: normalized } },
+        ],
+      } });
+      if (used >= coupon.userLimit) throw new ConflictException('The customer has reached the usage limit for this coupon.');
+    }
+    const raw = coupon.discountType === 'PERCENTAGE' ? subtotal.mul(coupon.discountValue).div(100) : coupon.discountValue;
+    const couponDiscount = Prisma.Decimal.min(raw, coupon.maxDiscount ?? subtotal, subtotal).toDecimalPlaces(2);
+    if (redeem) await tx.coupon.update({ where: { id: coupon.id }, data: { usedCount: { increment: 1 } } });
+    return { couponId: coupon.id, couponDiscount };
+  }
+
+  async findAdminRequest(key: string, fingerprint: string) {
+    const order = await this.db.order.findFirst({ where: { checkoutKey: { is: { key } } }, include: orderDetails });
+    if (!order) return null;
+    if (orderMetadata(order.metadata).posRequestFingerprint !== fingerprint) {
+      throw new ConflictException('This order request was already submitted with different details.');
+    }
+    return order;
+  }
+
+  createAdmin(fallbackCode: string, actorId: string, input: CreateAdminOrder, request?: { key: string; fingerprint: string }) {
     return this.db.$transaction(async (tx) => {
-      const variants = await tx.productVariant.findMany({
-        where: {
-          id: { in: input.items.map(({ variantId }) => variantId) },
-          status: 'active',
-          deletedAt: null,
-          product: { is: { status: 'active', deletedAt: null } },
-        },
-        include: {
-          product: true,
-          media: { orderBy: [{ isPrimary: 'desc' }, { displayOrder: 'asc' }], take: 1 },
-        },
-      });
-      if (variants.length !== input.items.length) {
-        throw new NotFoundException('One or more products are unavailable');
+      const { items, thana, subTotal, discountAmount, shippingCharge, totalAmount, couponId } = await this.priceAdminOrder(
+        tx, { ...input, shippingThanaId: input.fulfillmentType === 'PICKUP' ? null : input.shippingThanaId }, true,
+      );
+      if (input.expectedTotal != null && !totalAmount.equals(new Prisma.Decimal(input.expectedTotal).toDecimalPlaces(2))) {
+        throw new ConflictException('The order total changed. Refresh the quote and review it before saving.');
       }
-
-      const isPickup = input.fulfillmentType === 'PICKUP';
-      const thana = isPickup ? null : await tx.thana.findUnique({
-        where: { id: input.shippingThanaId! },
-        include: { district: { include: { division: true } } },
-      });
-      if (!isPickup && !thana) throw new NotFoundException('Delivery area not found');
-      if (thana && !thana.isDeliverable) throw new ConflictException('Delivery is not available for this area');
-
-      const variantsById = new Map(variants.map((variant) => [variant.id, variant]));
-      const items = input.items.map((item) => {
-        const variant = variantsById.get(item.variantId);
-        if (!variant) throw new NotFoundException('One or more products are unavailable');
-        return { ...item, variant, total: variant.price.mul(item.quantity) };
-      });
-      const subTotal = items.reduce((sum, item) => sum.add(item.total), new Prisma.Decimal(0));
-      const discountAmount = new Prisma.Decimal(input.discountAmount);
-      if (discountAmount.greaterThan(subTotal)) {
-        throw new ConflictException('Discount cannot exceed the item subtotal');
-      }
-      const zoneConfig = thana ? await tx.deliveryZoneConfig.findUnique({ where: { zone: thana.deliveryZone } }) : null;
-      const shippingCharge = thana ? resolveDeliveryFee(thana, zoneConfig, subTotal).fee : new Prisma.Decimal(0);
-      const totalAmount = subTotal.add(shippingCharge).sub(discountAmount);
       const reservedVariantIds = await this.reserveStock(tx, items);
       if (reservedVariantIds.length !== items.length) {
         const reservedIds = new Set(reservedVariantIds);
@@ -460,14 +604,20 @@ export class OrdersRepository {
         throw new ConflictException(`Insufficient stock for ${unavailableItem?.variant.product.name ?? 'product'}`);
       }
 
-      const paymentStatus = input.paymentStatus;
+      const paid = input.paidAmount == null
+        ? (input.paymentStatus === 'PAID' ? totalAmount : new Prisma.Decimal(0))
+        : new Prisma.Decimal(input.paidAmount).toDecimalPlaces(2);
+      if (paid.greaterThan(totalAmount)) throw new ConflictException('Paid amount cannot exceed order total.');
+      const paymentStatus = input.paidAmount == null ? input.paymentStatus : paid.equals(totalAmount)
+        ? 'PAID' : paid.greaterThan(0) || input.paymentStatus === 'PENDING' ? 'PENDING' : 'UNPAID';
+      const isPartial = paid.greaterThan(0) && paid.lessThan(totalAmount);
       const orderStatus = OrderStatus.PENDING;
-      const paymentTransaction = paymentStatus === PaymentStatus.PAID
+      const paymentTransaction = paymentStatus === PaymentStatus.PAID || isPartial
         ? {
             create: {
               source: input.paymentMethod === 'CASH_ON_DELIVERY' ? TransactionSource.COD_COLLECTION : TransactionSource.ADMIN_ADJUSTMENT,
               status: TransactionStatus.SUCCESS,
-              amount: totalAmount,
+              amount: paid,
               currency: 'BDT',
               metadata: { source: 'admin', actorId, manualReference: input.paymentReference ?? null },
             },
@@ -488,6 +638,12 @@ export class OrdersRepository {
           status: orderStatus,
           paymentStatus,
           orderSource: input.source,
+          ...(request && { checkoutKey: { create: { key: request.key } } }),
+          ...(couponId || isPartial || request ? { metadata: {
+            ...(couponId && { couponId, couponPhone: parsePhoneNumberFromString(input.phone, 'BD')?.number ?? null }),
+            ...(isPartial && { posPaidAmount: paid.toFixed(2) }),
+            ...(request && { posRequestFingerprint: request.fingerprint }),
+          } } : {}),
           shippingName: input.customerName,
           shippingPhone: input.phone,
           emergencyContactPhone: input.emergencyContactPhone ?? null,
@@ -545,20 +701,7 @@ export class OrdersRepository {
   }
 
   listAll(query: ListOrders) {
-    const where: Prisma.OrderWhereInput = {
-      ...(query.status ? { status: query.status } : {}),
-      ...(query.paymentStatus ? { paymentStatus: query.paymentStatus } : {}),
-      ...(query.search ? {
-        OR: [
-          { orderCode: { contains: query.search, mode: 'insensitive' } },
-          { shippingName: { contains: query.search, mode: 'insensitive' } },
-          { shippingPhone: { contains: query.search } },
-          { emergencyContactPhone: { contains: query.search } },
-          { guestEmail: { contains: query.search, mode: 'insensitive' } },
-          { contactEmail: { contains: query.search, mode: 'insensitive' } },
-        ],
-      } : {}),
-    };
+    const where = orderFilters(query);
     return this.db.$transaction(async (tx) => {
       const [orders, total, allCount, pendingCount, processingCount, paymentPendingCount, paidRevenue] = await Promise.all([
         tx.order.findMany({
@@ -588,6 +731,190 @@ export class OrdersRepository {
         },
       };
     });
+  }
+
+  async *exportCsv(query: ExportOrders) {
+    const where = orderFilters(query);
+    const csv = (value: string) => {
+      const cell = /^[\s\u0000]*[=+\-@]|^[\t\r\n]/.test(value) ? `'${value}` : value;
+      return `"${cell.replaceAll('"', '""')}"`;
+    };
+    yield '\uFEFFOrder ID,Customer,Phone,Amount,Status,Payment,Created at\r\n';
+    let cursor: string | undefined;
+    do {
+      const rows: Array<{
+        id: string; orderCode: string; shippingName: string; shippingPhone: string; totalAmount: Prisma.Decimal;
+        status: OrderStatus; paymentStatus: PaymentStatus; createdAt: Date;
+      }> = await this.db.order.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        ...(cursor && { cursor: { id: cursor }, skip: 1 }),
+        take: 500,
+        select: { id: true, orderCode: true, shippingName: true, shippingPhone: true, totalAmount: true, status: true, paymentStatus: true, createdAt: true },
+      });
+      for (const row of rows) {
+        yield [row.orderCode, row.shippingName, row.shippingPhone, row.totalAmount.toFixed(2), row.status, row.paymentStatus, row.createdAt.toISOString()].map(csv).join(',') + '\r\n';
+      }
+      cursor = rows.length === 500 ? rows[499].id : undefined;
+    } while (cursor);
+  }
+
+  saveCourier(id: string, input: OrderCourier) {
+    return this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "orders" WHERE id = ${id}::uuid FOR UPDATE`;
+      const order = await tx.order.findUnique({ where: { id }, select: { metadata: true, status: true } });
+      if (!order) throw new NotFoundException('Order not found');
+      if (order.status === 'CANCELLED') throw new ConflictException('A cancelled order cannot be assigned to a courier.');
+      const metadata = order.metadata && typeof order.metadata === 'object' && !Array.isArray(order.metadata) ? order.metadata : {};
+      const previous = metadata.courier;
+      const assignedAt = previous && typeof previous === 'object' && !Array.isArray(previous) &&
+        previous.provider === input.provider && typeof previous.assignedAt === 'string' ? previous.assignedAt : new Date().toISOString();
+      return tx.order.update({
+        where: { id },
+        data: { metadata: { ...metadata, courier: { ...input, assignedAt, updatedAt: new Date().toISOString() } }, version: { increment: 1 } },
+        include: orderDetails,
+      });
+    });
+  }
+
+  deleteCancelledAdminOrder(id: string) {
+    return this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "orders" WHERE id = ${id}::uuid FOR UPDATE`;
+      const order = await tx.order.findUnique({
+        where: { id },
+        include: { items: { select: { stockReserved: true } }, payment: { include: { transactions: { select: { status: true, source: true } } } } },
+      });
+      if (!order) throw new NotFoundException('Order not found');
+      if (order.status !== 'CANCELLED' || order.orderSource === 'ONLINE' ||
+          !['UNPAID', 'FAILED'].includes(order.paymentStatus) || order.items.some((item) => item.stockReserved) ||
+          order.payment?.transactions.some((item) => item.status === 'SUCCESS' || item.source === 'SSL_COMMERZ')) {
+        throw new ConflictException('Only cancelled, unpaid manual orders without active stock reservations can be deleted.');
+      }
+      await tx.order.delete({ where: { id } });
+    });
+  }
+
+  editAdminOrder(id: string, input: EditAdminOrder) {
+    return this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "orders" WHERE id = ${id}::uuid FOR UPDATE`;
+      const order = await tx.order.findUnique({ where: { id }, include: {
+        items: true, payment: { include: { transactions: { select: { id: true }, take: 1 } } },
+      } });
+      if (!order) throw new NotFoundException('Order not found');
+      if (order.version !== input.version) throw new ConflictException('Order changed. Reload it and try again.');
+      if (!['PENDING', 'CONFIRMED', 'PROCESSING'].includes(order.status)) {
+        throw new ConflictException('Only orders awaiting shipment can be edited.');
+      }
+
+      const areaChanged = order.shippingThanaId !== input.shippingThanaId;
+      if (areaChanged && !input.shippingThanaId) throw new BadRequestException('Select a delivery area.');
+      const area = input.shippingThanaId ? await tx.thana.findUnique({
+        where: { id: input.shippingThanaId },
+        include: { district: { include: { division: true } } },
+      }) : null;
+      if ((areaChanged || (input.items && input.shippingThanaId)) && !area?.isDeliverable) {
+        throw new ConflictException('Delivery is not available for this area.');
+      }
+
+      const canChangeTotals = ['UNPAID', 'PENDING'].includes(order.paymentStatus)
+        && !order.payment?.transactions.length
+        && !(order.orderSource === 'ONLINE' && order.payment?.method === 'SSL_COMMERZ');
+      let subTotal = order.subTotal;
+      if (input.items) {
+        if (!canChangeTotals || order.items.some((item) => !item.variantId || !item.stockReserved)) {
+          throw new ConflictException('Items cannot be changed after payment or stock release.');
+        }
+        subTotal = await this.editReservedItems(tx, id, order.items, input.items);
+      }
+
+      const pricedArea = areaChanged || input.items ? area : null;
+      const zone = pricedArea ? await tx.deliveryZoneConfig.findUnique({ where: { zone: pricedArea.deliveryZone } }) : null;
+      const shippingCharge = pricedArea ? resolveDeliveryFee(pricedArea, zone, subTotal).fee : order.shippingCharge;
+      const totalAmount = subTotal.add(shippingCharge).sub(order.discountAmount);
+      if (subTotal.lessThan(order.discountAmount)) throw new ConflictException('The existing discount exceeds the item subtotal.');
+      if (!canChangeTotals && !totalAmount.equals(order.totalAmount)) {
+        throw new ConflictException('This address change would alter a payment already recorded.');
+      }
+
+      const shipping = input.shipping;
+      const billing = input.billing ?? shipping;
+      if (order.payment && !totalAmount.equals(order.totalAmount)) {
+        await tx.payment.update({ where: { id: order.payment.id }, data: { amount: totalAmount } });
+      }
+      return tx.order.update({
+        where: { id },
+        include: orderDetails,
+        data: {
+          version: { increment: 1 },
+          shippingName: shipping.name, shippingPhone: shipping.phone,
+          ...(shipping.phone !== order.shippingPhone && { orderPhoneVerifiedAt: null, ...(order.userId ? {} : { guestPhone: shipping.phone }) }),
+          shippingRegion: area?.district.division.name ?? shipping.region,
+          shippingCity: area?.district.name ?? shipping.city,
+          shippingArea: area?.name ?? shipping.area,
+          shippingAddress: shipping.address, shippingPostalCode: shipping.postalCode ?? null,
+          shippingThanaId: input.shippingThanaId,
+          billingSameAsShipping: !input.billing,
+          billingName: billing.name, billingPhone: billing.phone, billingAddress: billing.address,
+          billingRegion: !input.billing && area ? area.district.division.name : billing.region,
+          billingCity: !input.billing && area ? area.district.name : billing.city,
+          billingArea: !input.billing && area ? area.name : billing.area,
+          billingPostalCode: billing.postalCode ?? null,
+          subTotal, shippingCharge, totalAmount,
+        },
+      });
+    });
+  }
+
+  private async editReservedItems(
+    tx: Prisma.TransactionClient,
+    orderId: string,
+    current: Array<{ id: string; variantId: string | null; quantity: number; unitPrice: Prisma.Decimal; stockReserved: boolean }>,
+    requested: NonNullable<EditAdminOrder['items']>,
+  ) {
+    const existing = new Map(current.map((item) => [item.variantId, item]));
+    const quantities = new Map(requested.map((item) => [item.variantId, item.quantity]));
+    const additions = requested.filter((item) => !existing.has(item.variantId));
+    const variants = additions.length ? await tx.productVariant.findMany({
+      where: { id: { in: additions.map((item) => item.variantId) } },
+      include: { product: true, media: { orderBy: [{ isPrimary: 'desc' }, { displayOrder: 'asc' }], take: 1 } },
+    }) : [];
+    if (variants.length !== additions.length) throw new NotFoundException('One or more products are unavailable.');
+    const newVariants = new Map(variants.map((variant) => [variant.id, variant]));
+    const reserves = requested.flatMap(({ variantId, quantity }) => {
+      const difference = quantity - (existing.get(variantId)?.quantity ?? 0);
+      return difference > 0 ? [{ variant: { id: variantId }, quantity: difference }] : [];
+    });
+    if (reserves.length && (await this.reserveStock(tx, reserves)).length !== reserves.length) {
+      throw new ConflictException('A product no longer has enough stock.');
+    }
+    const releases = current.flatMap((item) => {
+      const difference = item.quantity - (quantities.get(item.variantId ?? '') ?? 0);
+      return difference > 0 ? [{ ...item, quantity: difference }] : [];
+    });
+    await this.releaseReservedStock(tx, releases);
+    const removed = current.filter((item) => !quantities.has(item.variantId ?? ''));
+    if (removed.length) await tx.orderItem.deleteMany({ where: { id: { in: removed.map((item) => item.id) } } });
+
+    let subtotal = new Prisma.Decimal(0);
+    for (const { variantId, quantity } of requested) {
+      const previous = existing.get(variantId);
+      if (previous) {
+        const totalPrice = previous.unitPrice.mul(quantity);
+        subtotal = subtotal.add(totalPrice);
+        if (previous.quantity !== quantity) {
+          await tx.orderItem.update({ where: { id: previous.id }, data: { quantity, totalPrice, stockReserved: true } });
+        }
+      } else {
+        const variant = newVariants.get(variantId)!;
+        const totalPrice = variant.price.mul(quantity);
+        subtotal = subtotal.add(totalPrice);
+        await tx.orderItem.create({ data: {
+          orderId, variantId, quantity, totalPrice, stockReserved: true, unitPrice: variant.price,
+          sku: variant.sku, variantName: variant.name, productName: variant.product.name, image: variant.media[0]?.url ?? null,
+        } });
+      }
+    }
+    return subtotal;
   }
 
   findById(id: string) {
@@ -659,7 +986,11 @@ export class OrdersRepository {
         throw new ConflictException('Order changed; reload and try again');
       const update = await tx.order.updateMany({
         where: { id, status: order.status, version: order.version },
-        data: { status: input.status, version: { increment: 1 } },
+        data: {
+          status: input.status,
+          version: { increment: 1 },
+          ...(input.status === OrderStatus.CANCELLED && { cancelReason: input.cancelReason ?? input.note?.slice(0, 500) }),
+        },
       });
       if (update.count !== 1)
         throw new ConflictException('Order changed; reload and try again');
@@ -672,7 +1003,7 @@ export class OrdersRepository {
           status: input.status,
           changedBy: actorId,
           source: 'ADMIN',
-          note: input.note,
+          note: input.note ?? input.cancelReason,
           isPublic: input.isPublic,
           ...(input.isPublic && recipient && { email: { create: { recipient } } }),
         },
@@ -687,7 +1018,8 @@ export class OrdersRepository {
     input: UpdatePaymentStatus,
   ) {
     return this.db.$transaction(async (tx) => {
-      const payment = await tx.payment.findUnique({ where: { orderId } });
+      await tx.$queryRaw`SELECT id FROM "orders" WHERE id = ${orderId}::uuid FOR UPDATE`;
+      const payment = await tx.payment.findUnique({ where: { orderId }, include: { order: { select: { metadata: true } } } });
       if (!payment) throw new NotFoundException('Payment not found');
       if (payment.status === PaymentStatus.PAID) {
         throw new ConflictException('Payment has already been marked paid');
@@ -699,6 +1031,10 @@ export class OrdersRepository {
         throw new ConflictException(
           'A COD payment can only be marked paid after cash collection',
         );
+      }
+      const previouslyCollected = partialPosCollection(payment.order?.metadata ?? null);
+      if (input.status === 'FAILED' && previouslyCollected.greaterThan(0)) {
+        throw new ConflictException('A payment with a recorded deposit cannot be marked failed.');
       }
       const status =
         input.status === 'PAID' ? PaymentStatus.PAID : PaymentStatus.FAILED;
@@ -736,7 +1072,7 @@ export class OrdersRepository {
           input.status === 'PAID'
             ? TransactionStatus.SUCCESS
             : TransactionStatus.FAILED,
-        amount: payment.amount,
+        amount: payment.amount.sub(previouslyCollected),
         currency: payment.currency,
         metadata: {
           source: 'admin',

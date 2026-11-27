@@ -18,9 +18,17 @@ export class InvoicesService {
     private readonly pdfRenderer: InvoicePdfRenderer,
   ) {}
 
-  async createAuthenticatedInvoicePdf(orderId: string, userId: string) {
+  createAuthenticatedInvoicePdf(orderId: string, userId: string) {
+    return this.createInvoicePdf({ id: orderId, userId });
+  }
+
+  createStaffInvoicePdf(orderId: string) {
+    return this.createInvoicePdf({ id: orderId });
+  }
+
+  private async createInvoicePdf(where: Prisma.OrderWhereInput) {
     const order = await this.prisma.order.findFirst({
-      where: { id: orderId, userId },
+      where,
       include: {
         user: { select: { email: true } },
         items: { orderBy: { createdAt: 'asc' } },

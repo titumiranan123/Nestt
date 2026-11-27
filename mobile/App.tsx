@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   BackHandler,
+  Image,
   Linking,
   Pressable,
   ScrollView,
@@ -13,15 +14,16 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isARSupportedOnDevice, requestRequiredPermissions } from '@reactvision/react-viro';
-import { arProducts } from './src/catalog/ar-products';
+import { arProducts, getARProduct, setARProducts } from './src/catalog/ar-products';
 import type { ARProduct } from './src/catalog/ar-products';
 import { RoomARScreen } from './src/screens/RoomARScreen';
 import { beginRoom, beginRoomFromDesign, useARRoom } from './src/state/ar-room-store';
 import { SavedDesignsScreen } from './src/screens/SavedDesignsScreen';
-import type { LocalDesign } from './src/storage/local-designs';
+import type { LocalDesign, RoomLayout } from './src/storage/local-designs';
 import { WEB_BASE_URL } from './src/config';
 import { AppErrorBoundary } from './src/components/AppErrorBoundary';
-const slugify = (value: string) => value.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+import { fetchARCatalog, getSharedDesign, mapCatalogToARProducts } from './src/api/nestt-api';
+import { parseARLink, readSharedRoom } from './src/share/ar-link';
 
 const orange = '#e85b2a';
 const ink = '#27251f';
@@ -29,97 +31,114 @@ const muted = '#77736b';
 
 function AppContent() {
   const [arProduct, setArProduct] = useState<ARProduct | null>(null);
+  const [arSession, setArSession] = useState(0);
   const [editingDesign, setEditingDesign] = useState<LocalDesign | null>(null);
   const [linkLoading, setLinkLoading] = useState(true);
   const [section, setSection] = useState<'catalog' | 'designs'>('catalog');
-  const products = arProducts;
+  const [catalog, setCatalog] = useState<ARProduct[] | null>(null);
+  const latestLink = useRef(0);
+  const latestARRequest = useRef(0);
+  const products = catalog ?? arProducts;
 
-  const startAR = useCallback(async (product: ARProduct, keepRoom = false) => {
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4_000);
+    void fetchARCatalog(controller.signal).then(mapCatalogToARProducts).catch(() => []).then((published) => {
+      if (!active) return;
+      const merged = [...published, ...arProducts];
+      setARProducts(merged);
+      setCatalog(merged);
+    }).finally(() => clearTimeout(timeout));
+    return () => { active = false; clearTimeout(timeout); controller.abort(); };
+  }, []);
+
+  const startAR = useCallback(async (product: ARProduct, room?: RoomLayout) => {
+    const requestId = ++latestARRequest.current;
+    const openPreview = () => {
+      const path = `/ar?preview=${encodeURIComponent(product.slug)}`;
+      void Linking.openURL(`${WEB_BASE_URL.replace(/\/$/, '')}${path}`).catch(() => Alert.alert('Preview unavailable', 'Set a reachable website URL in src/config.ts.'));
+    };
     try {
       if (product.placement !== 'floor') {
-        Alert.alert(
-          `${product.placement === 'wall' ? 'Wall' : 'Ceiling'} placement is not ready`,
-          'This sample can be viewed in 3D. It will not be placed on the floor in AR.',
-          [
-            { text: 'Close', style: 'cancel' },
-            { text: 'Open 3D preview', onPress: () => { Linking.openURL(`${WEB_BASE_URL.replace(/\/$/, '')}/ar/${product.slug}`).catch(() => Alert.alert('Preview unavailable', 'Set a reachable website URL in src/config.ts.')); } },
-          ],
-        );
+        openPreview();
         return;
       }
       const support = await isARSupportedOnDevice();
+      if (requestId !== latestARRequest.current) return;
       if (!support.isARSupported) {
         Alert.alert('AR is not supported on this phone', 'You can still rotate this furniture model in 3D.', [
           { text: 'Close', style: 'cancel' },
-          { text: 'Open 3D preview', onPress: () => { Linking.openURL(`${WEB_BASE_URL.replace(/\/$/, '')}/ar/${product.slug}`).catch(() => Alert.alert('Preview unavailable', 'Set a reachable website URL in src/config.ts.')); } },
+          { text: 'Open 3D preview', onPress: openPreview },
         ]);
         return;
       }
       const permissions = await requestRequiredPermissions(['camera']);
+      if (requestId !== latestARRequest.current) return;
       if (!permissions.camera) {
         Alert.alert('Camera permission needed', 'Allow camera access in phone settings to place furniture in your room.', [
           { text: 'Close', style: 'cancel' },
+          { text: 'Open 3D preview', onPress: openPreview },
           { text: 'Open settings', onPress: () => { Linking.openSettings().catch(() => undefined); } },
         ]);
         return;
       }
-      if (!keepRoom) beginRoom(product.id);
+      if (room) beginRoomFromDesign(room);
+      else beginRoom(product.id);
+      setArSession((current) => current + 1);
       setArProduct(product);
     } catch {
       Alert.alert('Could not start AR', 'Please check that your phone supports AR and try again.');
     }
   }, []);
 
-  const openLink = useCallback((rawUrl: string | null) => {
+  const openLink = useCallback(async (rawUrl: string | null) => {
     if (!rawUrl) return;
+    const link = parseARLink(rawUrl, WEB_BASE_URL);
+    if (!link) return;
+    const sequence = ++latestLink.current;
     try {
-      const url = new URL(rawUrl);
-      const slug = url.searchParams.get('asset') ?? url.searchParams.get('product') ?? url.pathname.split('/').filter(Boolean).at(-1);
-      const isNesttScheme = url.protocol === 'nestt:' && (url.hostname === 'ar' || url.pathname.startsWith('/ar'));
-      const isArWebRoute = url.protocol === 'https:' && url.pathname.split('/').includes('ar');
-      const isRoomPlannerRoute = (url.protocol === 'nestt:' && url.hostname === 'room-planner') || (url.protocol === 'https:' && url.pathname === '/room-planner');
-      const shareId = url.pathname.split('/').includes('room-planner') ? url.searchParams.get('share') : null;
-      const designValue = url.searchParams.get('design');
-      if (designValue) {
-        const room = JSON.parse(designValue) as LocalDesign['room'];
-        if (!room || !Array.isArray(room.items) || room.items.length > 50) throw new Error('Invalid shared room');
-        const items = room.items.filter((item) => item && typeof item.id === 'string' && Number.isFinite(item.x) && Number.isFinite(item.z) && Number.isFinite(item.rotation) && products.some((entry) => entry.slug === item.slug && entry.placement === 'floor'));
-        beginRoomFromDesign(items.map((item) => ({ ...item, y: Number.isFinite(item.y) ? item.y : 0, rotation: item.rotation * 180 / Math.PI })));
-        const first = items[0];
-        const product = products.find((entry) => entry.slug === first?.slug || entry.id === first?.slug);
-        if (product) { setEditingDesign(null); startAR(product, true); }
-        else Alert.alert('Design unavailable', 'This shared design does not include a model from the current free sample collection.');
+      if (link.kind === 'product') {
+        const product = getARProduct(link.slug);
+        if (!product) { Alert.alert('Model unavailable', 'Check your connection and try opening the product again.'); return; }
+        setEditingDesign(null);
+        await startAR(product);
         return;
       }
-      if (shareId) {
-        Alert.alert('Backend link unavailable', 'This share link was saved on a Nestt server. Use a design link shared from this static demo.');
-        return;
-      }
-      if (isRoomPlannerRoute) {
-        const starter = products.find((entry) => entry.slug === 'coffee-table');
-        if (starter) { setEditingDesign(null); startAR(starter); }
-        return;
-      }
-      if (isNesttScheme || isArWebRoute) {
-        const product = slug ? products.find((entry) => entry.slug === slug || entry.id === slug || entry.categorySlug === slug || slugify(entry.category).includes(slug) || slugify(entry.name).includes(slug)) : undefined;
-        if (product) {
-          setEditingDesign(null);
-          startAR(product);
+      setEditingDesign(null);
+      if (!link.shareId && !link.design) {
+        const starter = getARProduct('coffee-table');
+        if (starter) await startAR(starter);
+      } else {
+        let rawRoom: unknown;
+        if (link.shareId) {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 5_000);
+          try { rawRoom = (await getSharedDesign(link.shareId, controller.signal)).room; }
+          finally { clearTimeout(timeout); }
+        } else {
+          rawRoom = JSON.parse(link.design!);
         }
+        if (sequence !== latestLink.current) return;
+        const room = readSharedRoom(rawRoom);
+        const first = room?.items.map((item) => getARProduct(item.productVariantId ?? item.slug ?? '')).find((product) => product?.placement === 'floor');
+        if (!room || !first) throw new Error('No available floor model in this room');
+        await startAR(first, { ...room, items: room.items.map((item) => ({ ...item, y: 0, rotation: item.rotation * 180 / Math.PI })) });
       }
     } catch {
-      // Ignore malformed or unrelated links and keep the catalogue available.
+      if (sequence === latestLink.current) Alert.alert('Design unavailable', 'Check your connection and make sure the models in this layout are available.');
     }
-  }, [products, startAR]);
+  }, [startAR]);
 
   useEffect(() => {
+    if (!catalog) return;
     let alive = true;
     Linking.getInitialURL().then((url) => {
       if (alive) { openLink(url); setLinkLoading(false); }
     }).catch(() => { if (alive) setLinkLoading(false); });
     const subscription = Linking.addEventListener('url', ({ url }) => openLink(url));
     return () => { alive = false; subscription.remove(); };
-  }, [openLink]);
+  }, [catalog, openLink]);
 
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -134,11 +153,9 @@ function AppContent() {
     <SafeAreaProvider>
       <StatusBar barStyle="dark-content" backgroundColor="#f8f6f2" />
       {linkLoading ? <View style={styles.loading}><ActivityIndicator color={orange} /></View> : null}
-      {arProduct ? <RoomARScreen products={products} initialDesign={editingDesign} onClose={() => { setArProduct(null); setEditingDesign(null); }} /> : section === 'designs' ? <SavedDesignsScreen onBack={() => setSection('catalog')} onOpen={(design: LocalDesign) => {
-        beginRoomFromDesign(design.room.items);
-        const first = design.room.items[0];
-        const product = products.find((entry) => entry.slug === first?.slug || entry.id === first?.slug);
-        if (product) { setEditingDesign(design); setSection('catalog'); startAR(product, true); }
+      {arProduct ? <RoomARScreen key={arSession} products={products} initialDesign={editingDesign} onClose={() => { setArProduct(null); setEditingDesign(null); }} /> : section === 'designs' ? <SavedDesignsScreen onBack={() => setSection('catalog')} onOpen={(design: LocalDesign) => {
+        const product = design.room.items.map((item) => getARProduct(item.productVariantId ?? item.slug ?? '')).find((entry) => entry?.placement === 'floor');
+        if (product) { setEditingDesign(design); setSection('catalog'); void startAR(product, design.room); }
         else Alert.alert('Model unavailable', 'This saved design uses products that are not in the current AR catalogue.');
       }} /> : <CatalogScreen products={products} onStartAR={(product) => { setEditingDesign(null); startAR(product); }} onSavedDesigns={() => setSection('designs')} />}
     </SafeAreaProvider>
@@ -169,12 +186,11 @@ function CatalogScreen({ products, onStartAR, onSavedDesigns }: { products: ARPr
           {categories.map((item) => <Pressable key={item} accessibilityRole="button" accessibilityLabel={`${item} category`} accessibilityState={{ selected: category === item }} onPress={() => setCategory(item)} style={[styles.categoryChip, category === item && styles.categoryChipActive]}><Text style={[styles.categoryText, category === item && styles.categoryTextActive]}>{item}</Text></Pressable>)}
         </ScrollView>
         <View style={styles.productList}>
-          {visibleProducts.map((product, index) => (
+          {visibleProducts.map((product) => (
             <View key={product.id} style={styles.productCard}>
               <View style={[styles.productArt, { backgroundColor: product.color }]}>
-                <Text style={styles.productNumber}>{String(index + 1).padStart(2, '0')}</Text>
-                <Text style={styles.productGlyph}>{product.glyph}</Text>
-                <Text style={styles.modelTag}>3D · AR</Text>
+                {product.image ? <Image source={{ uri: product.image }} resizeMode="cover" style={StyleSheet.absoluteFill} /> : <Text style={styles.productGlyph}>{product.glyph}</Text>}
+                <Text style={styles.modelTag}>{product.placement === 'floor' ? 'Floor AR' : '3D preview'}</Text>
               </View>
               <View style={styles.productInfo}>
                 <Text style={styles.productCategory}>{product.category.toUpperCase()}</Text>
@@ -187,7 +203,7 @@ function CatalogScreen({ products, onStartAR, onSavedDesigns }: { products: ARPr
             </View>
           ))}
         </View>
-        <Text style={styles.disclaimer}>The current library contains free sample models for the AR prototype. Match each item to an approved Nestt SKU model before public sales use.</Text>
+        <Text style={styles.disclaimer}>Product models use their matching catalog variant. Bundled samples are available offline.</Text>
       </ScrollView>
     </View>
   );

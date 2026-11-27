@@ -1,4 +1,5 @@
 import Swal, { type SweetAlertIcon } from "sweetalert2";
+import { alertIconOptions } from "./alert-icon";
 
 const nesttSwalTheme = {
   buttonsStyling: false,
@@ -17,13 +18,13 @@ const nesttSwalTheme = {
 };
 
 export function showAdminNotice(title: string, text: string, icon: SweetAlertIcon = "info") {
-  return Swal.fire({ ...nesttSwalTheme, icon, titleText: title, text });
+  return Swal.fire({ ...nesttSwalTheme, ...alertIconOptions(icon), titleText: title, text });
 }
 
 export async function confirmAdminAction(title: string, text: string) {
   const result = await Swal.fire({
     ...nesttSwalTheme,
-    icon: "warning",
+    ...alertIconOptions("warning"),
     titleText: title,
     text,
     showCancelButton: true,

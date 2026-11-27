@@ -10,6 +10,7 @@ const statusLabels: Record<OrderStatus, string> = {
   SHIPPED: 'Shipped',
   DELIVERED: 'Delivered',
   CANCELLED: 'Cancelled',
+  RETURNED: 'Returned',
 };
 
 @Injectable()

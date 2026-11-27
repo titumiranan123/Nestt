@@ -8,5 +8,6 @@ import { InvoicesService } from './invoices.service.js';
   imports: [AuthModule],
   controllers: [InvoicesController],
   providers: [InvoicesService, InvoicePdfRenderer],
+  exports: [InvoicesService],
 })
 export class InvoicesModule {}

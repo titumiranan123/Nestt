@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { Injectable } from '@nestjs/common';
 import { PaymentStatus } from '@prisma/client';
 import PDFDocument from 'pdfkit';
@@ -14,6 +15,10 @@ const BRAND = {
 
 export const INVOICE_TIME_ZONE = 'Asia/Dhaka';
 const PAGE_MARGIN = 40;
+// Trimmed and resized from web/public/assets/figma-home/hero-logo.png.
+const INVOICE_LOGO = readFileSync(
+  new URL('./assets/nestt-logo.png', import.meta.url),
+);
 
 @Injectable()
 export class InvoicePdfRenderer {
@@ -49,11 +54,7 @@ export class InvoicePdfRenderer {
 
     doc.rect(PAGE_MARGIN, y, width, 4).fill(BRAND.primary);
     y += 22;
-    doc
-      .font('Helvetica-Bold')
-      .fontSize(19)
-      .fillColor(BRAND.primary)
-      .text('NESTT', PAGE_MARGIN, y, { width: leftWidth });
+    doc.image(INVOICE_LOGO, PAGE_MARGIN, y, { width: 84 });
     doc
       .font('Helvetica-Bold')
       .fontSize(16)

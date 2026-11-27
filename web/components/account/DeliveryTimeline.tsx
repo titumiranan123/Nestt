@@ -2,8 +2,9 @@ import { Icon } from "./ui";
 import type { OrderStatus } from "@/lib/account/types";
 
 export function DeliveryTimeline({ status }: { status: OrderStatus }) {
+  const deliveryComplete = status === "DELIVERED" || status === "RETURNED";
   const index =
-    status === "DELIVERED"
+    deliveryComplete
       ? 3
       : status === "SHIPPED"
         ? 2
@@ -19,7 +20,7 @@ export function DeliveryTimeline({ status }: { status: OrderStatus }) {
           aria-current={i === index ? "step" : undefined}
         >
           <span className="timeline-dot">
-            {i < index || status === "DELIVERED" ? (
+            {i < index || deliveryComplete ? (
               <Icon name="check" size={12} />
             ) : null}
           </span>

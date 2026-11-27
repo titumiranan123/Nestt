@@ -68,6 +68,7 @@ function OrderDetails({ order, refresh }: { order: CustomerOrder; refresh: () =>
   const [invoiceBusy, setInvoiceBusy] = useState(false);
   const cancelled = order.status === "CANCELLED";
   const delivered = order.status === "DELIVERED";
+  const returned = order.status === "RETURNED";
   const canCancel =
     ["PENDING", "CONFIRMED"].includes(order.status) &&
     order.payment !== "PAID";
@@ -129,18 +130,20 @@ function OrderDetails({ order, refresh }: { order: CustomerOrder; refresh: () =>
       </div>
       <section className="tracking-panel">
         <h2 className="account-section-title">
-          {cancelled
-            ? "This order has been cancelled."
-            : delivered
-              ? "A little more home, delivered."
-              : order.status === "SHIPPED"
-                ? "Your furniture is on its way."
-                : "Something lovely is in the making."}
+          {returned
+            ? "This order has been returned."
+            : cancelled
+              ? "This order has been cancelled."
+              : delivered
+                ? "A little more home, delivered."
+                : order.status === "SHIPPED"
+                  ? "Your furniture is on its way."
+                  : "Something lovely is in the making."}
         </h2>
         <p>
           {cancelled
             ? (order.cancelReason ?? "This order will not be delivered.")
-            : delivered
+            : delivered || returned
               ? order.deliveredAt ? `Delivered on ${dateLabel(order.deliveredAt)}` : "Delivered"
               : "Check your delivery updates for the latest progress."}
         </p>
@@ -240,7 +243,7 @@ function OrderDetails({ order, refresh }: { order: CustomerOrder; refresh: () =>
                 {statusLabel(order.payment)}
               </Badge>
             </div>
-            {order.cashOnDelivery && order.payment === "UNPAID" && !cancelled && (
+            {order.cashOnDelivery && order.payment === "UNPAID" && !cancelled && !returned && (
               <p>
                 Please pay {money(orderTotal(order))} when your order arrives.
               </p>
@@ -296,7 +299,8 @@ function OrderDetails({ order, refresh }: { order: CustomerOrder; refresh: () =>
             </button>
           ) : (
             !cancelled &&
-            !delivered && (
+            !delivered &&
+            !returned && (
               <p className="order-policy">
                 {order.payment === "PAID"
                   ? "Paid orders require support assistance for cancellation."

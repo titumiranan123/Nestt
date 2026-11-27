@@ -1,61 +1,65 @@
-import Image from "next/image";
+import Link from "next/link";
+import { HomePageNewsletterForm } from "./HomePageNewsletterForm";
+import { HomePageDesignIcon } from "./nestt-furniture-home-page-icons";
 
 const footerGroups = [
   { title: "Spatial Suites", links: [
-    { label: "Living Room", href: "/products?category=sofas-sectionals" },
-    { label: "Bedroom", href: "/products?category=beds-bedroom" },
-    { label: "Dining Room", href: "/products?category=tables" },
-    { label: "Home Office", href: "/products?category=chairs-ottomans" },
+    { label: "Living Room Suites", href: "/products?category=sofas-sectionals" },
+    { label: "Master Bedroom Sets", href: "/products?category=beds-bedroom" },
+    { label: "Solid Teak Dining", href: "/products?category=tables" },
+    { label: "SmartFit Transforming", href: "/room-planner" },
+    { label: "Door & Solid Wood", href: "/products?category=storage-cabinets" },
+    { label: "Office Furniture", href: "/products?category=chairs-ottomans" },
   ] },
   { title: "Experience Centers", links: [
-    { label: "Virtual Showroom", href: "/#showrooms" },
-    { label: "Find a Showroom", href: "/#showrooms" },
-    { label: "Style Quiz", href: "/#more" },
-    { label: "Book a Consultation", href: "mailto:hello@nestt.com" },
-  ] },
-  { title: "Nestt Monograph", links: [
-    { label: "Our Story", href: "/#more" },
-    { label: "Journal", href: "/#inspiration" },
-    { label: "Care Guide", href: "/#inspiration" },
-    { label: "Contact Us", href: "mailto:hello@nestt.com" },
+    { label: "Store Locator", href: "/showrooms" },
+    { label: "Virtual 360° Walkthrough", href: "/#showrooms" },
+    { label: "10-Year Wood Warranty", href: "/#service-benefits" },
+    { label: "Care & Cleaning Guide", href: "/#inspiration" },
+    { label: "Book an Interior Architect", href: "mailto:care@nestt.com" },
   ] },
 ];
 
 export function NesttFurnitureHomePageFooter() {
   return (
-    <footer className="min-h-[411.5px] bg-[#141517] px-6 pb-12 pt-16 text-white">
-      <div className="mx-auto flex min-h-[299.5px] max-w-[1392px] flex-col justify-between">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-6 lg:gap-6">
-          <div className="sm:col-span-2 lg:col-span-2 lg:pr-14">
-            <a className="inline-flex h-9 w-[136px] cursor-pointer" href="/" aria-label="Nestt home">
-              <Image src="/assets/figma-home/hero-logo.png" alt="Nestt" width={136} height={36} className="h-9 w-[136px] object-cover" />
-            </a>
-            <p className="mt-4 max-w-[300px] text-[14px] leading-5 text-white/60">Thoughtful furniture, considered spaces, and details made for everyday living.</p>
-            <a className="mt-5 block cursor-pointer text-[14px] leading-5 text-white/75" href="tel:+8809612345678">+880 9612 345 678</a>
-            <a className="block cursor-pointer text-[14px] leading-5 text-white/75" href="mailto:hello@nestt.com">hello@nestt.com</a>
+    <footer className="border-t border-white/10 bg-[#141517] px-5 pb-12 pt-16 text-white sm:px-6">
+      <div className="mx-auto flex max-w-[1392px] flex-col gap-12">
+        <div className="grid items-start gap-8 sm:grid-cols-2 lg:min-h-[190.5px] lg:grid-cols-5 lg:gap-10">
+          <div className="grid justify-items-start gap-4 sm:col-span-2 lg:pr-6">
+            <Link href="/" className="text-[36px] font-black leading-6 text-[#f15a22]" aria-label="Nestt home">NESTT</Link>
+            <p className="max-w-[448px] text-xs leading-[19.5px] text-white/70">
+              Leader in modern furniture design, CNC precision robotic timber joinery, and ergonomic luxury. Transforming homes and workspaces across Bangladesh, USA, Canada, India, and Bhutan since 1989.
+            </p>
+            <div id="footer-contact" className="grid gap-2 pt-2 text-xs font-semibold leading-4">
+              <a className="inline-flex items-center gap-2 hover:underline" href="tel:+8809678777777"><HomePageDesignIcon name="phone" />Customer Service: 09 678 7777 77</a>
+              <a className="inline-flex items-center gap-2 hover:underline" href="mailto:care@nestt.com"><HomePageDesignIcon name="email" />care@nestt.com</a>
+            </div>
           </div>
-          {footerGroups.map((group) => (
-            <div key={group.title}>
-              <h3 className="text-[12px] font-semibold uppercase leading-5 tracking-[0.12em] text-white/65">{group.title}</h3>
-              <div className="mt-4 grid gap-3">
-                {group.links.map((link) => <a className="cursor-pointer text-[14px] leading-5 text-white/75 hover:text-white" href={link.href} key={link.label}>{link.label}</a>)}
-              </div>
+          {footerGroups.map(({ title, links }) => (
+            <div key={title} className="grid gap-3">
+              <h2 className="text-xs font-bold uppercase leading-4 tracking-[0.6px]">{title}</h2>
+              <ul className="grid gap-2 text-xs leading-4 text-white/70">
+                {links.map(({ href, label }) => <li key={label}><Link className="hover:text-white hover:underline" href={href}>{label}</Link></li>)}
+              </ul>
             </div>
           ))}
-          <div>
-            <h3 className="text-[12px] font-semibold uppercase leading-5 tracking-[0.12em] text-white/65">The Nestt Letter</h3>
-            <p className="mt-4 text-[14px] leading-5 text-white/60">Design notes, new collections, and inspiration for your home.</p>
-            <form className="mt-5 flex border-b border-white/35 pb-2" action="#newsletter" method="get">
-              <label className="sr-only" htmlFor="footer-newsletter-email">Your email address</label>
-              <input id="footer-newsletter-email" name="email" type="email" placeholder="Your email address" className="min-w-0 flex-1 bg-transparent text-[14px] text-white outline-none placeholder:text-white/45" />
-              <button className="cursor-pointer text-[12px] font-semibold uppercase tracking-[0.08em] text-[#f15a22]" type="submit">Subscribe</button>
-            </form>
+          <div className="grid gap-3">
+            <h2 className="text-xs font-bold uppercase leading-4 tracking-[0.6px]">Nestt Monograph</h2>
+            <p className="max-w-[205px] text-xs leading-4 text-white/70">Sign up to receive catalog updates and design tips.</p>
+            <HomePageNewsletterForm footer />
           </div>
         </div>
-        <div className="mt-10 flex flex-col justify-between gap-3 border-t border-white/15 pt-5 text-[9px] uppercase leading-4 tracking-[0.12em] text-white/45 md:flex-row">
-          <p>© 2026 Nestt Home. All rights reserved.</p>
-          <p>Privacy Policy &nbsp; · &nbsp; Terms &nbsp; · &nbsp; Security</p>
-          <p>White-Glove Service, Nationwide</p>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-8">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs leading-4 text-white/60">
+            <span>Privacy Policy</span><span aria-hidden="true">•</span>
+            <span>Terms of Sale</span><span aria-hidden="true">•</span>
+            <Link className="hover:text-white hover:underline" href="/sitemap.xml">Sitemap</Link><span aria-hidden="true">•</span>
+            <span>© 2025 NESTT. All Rights Reserved.</span>
+          </div>
+          <div className="flex flex-wrap gap-3 text-[11px] leading-[16.5px] text-white/80">
+            <span className="inline-flex items-center gap-1 rounded border border-white/10 bg-white/5 px-2.5 py-1"><HomePageDesignIcon name="security" />100% Secure Checkout</span>
+            <span className="inline-flex items-center gap-1 rounded border border-white/10 bg-white/5 px-2.5 py-1"><HomePageDesignIcon name="delivery" />White-Glove Delivery</span>
+          </div>
         </div>
       </div>
     </footer>

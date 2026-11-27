@@ -5,7 +5,7 @@ import {
 } from './invoice-pdf.renderer.js';
 
 describe('InvoicePdfRenderer', () => {
-  it('renders the supplied invoice data to a PDF buffer', async () => {
+  it('renders the supplied invoice data and storefront logo to a PDF buffer', async () => {
     const data: InvoiceData = {
       invoiceNo: 'NST-INV-20261028-12345678',
       invoiceDate: new Date('2026-10-28T04:30:00.000Z'),
@@ -36,5 +36,6 @@ describe('InvoicePdfRenderer', () => {
     const buffer = await new InvoicePdfRenderer().render(data);
 
     expect(buffer.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(buffer.toString('latin1')).toMatch(/\/Subtype \/Image\b/);
   });
 });

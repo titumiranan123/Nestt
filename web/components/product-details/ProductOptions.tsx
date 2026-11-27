@@ -75,32 +75,34 @@ export function ProductOptions({
         id, label: group.label, selectedId: selectedValues?.get(id), choices: Array.from(group.choices.values()),
       }));
 
-  return rows.map(({ id, label, selectedId, choices }) => {
+  return rows.map(({ id, label, selectedId, choices }, index) => {
     const isOpen = openGroup === id;
     const selectedChoice = choices.find((choice) => choice.id === selectedId);
     const swatches = choices.filter((choice) => choice.image || choice.swatch);
 
     return (
-      <div key={id} className={`border-b border-[#e5e5ea] py-2.5 ${swatches.length ? "lg:py-[18px]" : "lg:py-4"}`}>
+      <div key={id} className={`border-b border-[#e5e5ea] py-2.5 ${swatches.length ? "lg:py-[18px]" : index === 0 ? "lg:pb-4 lg:pt-0" : "lg:py-2"}`}>
         <button type="button" aria-expanded={isOpen} onClick={() => setOpenGroup(isOpen ? null : id)}
-          className="flex min-h-5 w-full cursor-pointer items-center text-left text-sm font-semibold leading-5 lg:text-base">
+          className="flex min-h-9 w-full cursor-pointer items-center text-left text-sm font-semibold leading-5 hover:text-[#b2421b] lg:min-h-5 lg:text-base">
           <span className="flex-1">{label} <span className="ml-1 text-[11px] font-normal text-[#737373] lg:text-xs">{choices.length} {choices.length === 1 ? "Option" : "Options"}</span></span>
           <PlusIcon className={`size-5 text-[#505050] transition-transform ${isOpen ? "rotate-45" : ""}`} />
         </button>
-        <div className="flex min-h-5 items-start justify-between gap-2 text-xs leading-5 text-[#303030] lg:text-sm">
+        <div className="flex min-h-5 flex-col items-start justify-between gap-2 text-sm leading-5 text-[#303030] lg:flex-row">
           <span>{selectedChoice?.label}</span>
-          {!!swatches.length && <div className="min-w-0 shrink-0">
+          {!!swatches.length && <div className="min-w-0 lg:shrink-0">
             <button type="button" aria-expanded={isOpen} aria-label={`More ${label} options`}
-              onClick={() => setOpenGroup(isOpen ? null : id)} className="block cursor-pointer text-xs leading-[18px] text-[#737373] hover:underline">
+              onClick={() => setOpenGroup(isOpen ? null : id)} className="block min-h-7 cursor-pointer text-xs leading-[18px] text-[#737373] hover:underline lg:min-h-0">
               +more options
             </button>
-            <div className="mt-0.5 flex max-w-32 flex-wrap gap-px">
+            <div className="mt-0.5 flex flex-wrap gap-1 lg:max-w-32 lg:gap-px">
               {swatches.map((choice) => (
                 <button key={choice.id} type="button" onClick={() => choose(id, choice.id)}
                   aria-label={`Select ${label}: ${choice.label}`} aria-pressed={selectedId === choice.id}
-                  className="flex size-[15px] cursor-pointer items-center justify-center aria-pressed:outline aria-pressed:outline-offset-[-1px] aria-pressed:outline-[#222]"
-                  style={{ backgroundColor: choice.swatch ?? "#efeee9" }}>
-                  {choice.image && <img src={choice.image} alt="" className="size-full object-cover" />}
+                  className="group grid size-9 cursor-pointer place-items-center hover:bg-[#f5f5f5] lg:size-[15px]">
+                  <span className="size-6 group-aria-pressed:outline group-aria-pressed:outline-offset-[-1px] group-aria-pressed:outline-[#222] lg:size-full"
+                    style={{ backgroundColor: choice.swatch ?? "#efeee9" }}>
+                    {choice.image && <img src={choice.image} alt="" className="size-full object-cover" />}
+                  </span>
                 </button>
               ))}
             </div>
@@ -109,7 +111,7 @@ export function ProductOptions({
         {isOpen && <div className="mt-2 flex flex-wrap gap-1.5">
           {choices.map((choice) => (
             <button type="button" key={choice.id} aria-pressed={selectedId === choice.id} onClick={() => choose(id, choice.id)}
-              className="cursor-pointer border border-[#ddd] px-2 py-1 text-[11px] hover:border-[#999] aria-pressed:border-[#f15a22] aria-pressed:text-[#a93917]">
+              className="min-h-9 cursor-pointer border border-[#ddd] px-2 py-1 text-xs hover:border-[#999] aria-pressed:border-[#f15a22] aria-pressed:text-[#a93917] lg:min-h-0 lg:text-[11px]">
               {choice.label}
             </button>
           ))}

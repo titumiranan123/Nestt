@@ -1,6 +1,37 @@
 import { homePageTestimonials } from "./nestt-furniture-home-page-content";
-import { HomePageStarIcon } from "./nestt-furniture-home-page-icons";
+import { HomePageDesignIcon } from "./nestt-furniture-home-page-icons";
 
 export function NesttFurnitureHomePageTestimonialsSection() {
-  return <section className="bg-white px-6 pb-10 pt-5"><div className="mx-auto max-w-[1392px]"><div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-end"><div><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#f15a22]"><HomePageStarIcon className="size-3.5"/><HomePageStarIcon className="size-3.5"/><HomePageStarIcon className="size-3.5"/><HomePageStarIcon className="size-3.5"/><HomePageStarIcon className="size-3.5"/> &nbsp; 4.9 / 5 Rated</p><h2 className="mt-2 text-[32px] font-semibold leading-tight tracking-[-0.04em] text-[#1b1b1b]">Trusted by 18,500+ Discerning Homes</h2></div><p className="text-[10px] font-medium uppercase tracking-[0.12em] text-[#777]">✓ &nbsp; Verified Nestt customers</p></div><div className="grid gap-3 md:grid-cols-3">{homePageTestimonials.map((testimonial, index) => <article className="border border-[#e2e2e2] bg-white p-5" key={testimonial.name}><div className="flex gap-0.5 text-[#f15a22]"><HomePageStarIcon/><HomePageStarIcon/><HomePageStarIcon/><HomePageStarIcon/><HomePageStarIcon/></div><p className="mt-3 min-h-[62px] text-[12px] leading-[1.55] text-[#454545]">“{testimonial.quote}”</p><div className="mt-4 flex items-center gap-3 border-t border-[#ededed] pt-3"><span className="flex size-8 items-center justify-center rounded-full bg-[#f15a22] text-[11px] font-semibold text-white">{testimonial.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}</span><div><p className="text-[11px] font-semibold text-[#262626]">{testimonial.name}</p><p className="mt-0.5 text-[9px] text-[#888]">{testimonial.location} · Verified buyer</p></div><span className="ml-auto text-[9px] text-[#f15a22]">{index === 0 ? "★★★★★" : "★★★★★"}</span></div></article>)}</div></div></section>;
+  return (
+    <section aria-labelledby="testimonials-title" className="grid gap-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="grid gap-1">
+          <p className="flex items-center gap-2 text-base font-bold leading-6">
+            <span aria-hidden="true" className="flex">
+              {Array.from({ length: 5 }, (_, index) => <HomePageDesignIcon key={index} name="review-star" />)}
+            </span>
+            4.9 / 5 Rated
+          </p>
+          <h2 id="testimonials-title" className="text-2xl font-extrabold leading-8">Trusted by 18,500+ Discerning Homes</h2>
+        </div>
+        <p className="flex items-center gap-2 text-xs font-bold uppercase leading-4 text-[#727272]"><HomePageDesignIcon name="verified" />100% verified Nestt purchases</p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        {homePageTestimonials.map(({ name, location, quote }) => (
+          <figure key={name} className="flex min-h-[162px] flex-col justify-between border border-[#f5f5f5] bg-white p-5 shadow-[0_1px_1px_rgba(0,0,0,0.05)]">
+            <blockquote className="max-w-[350px] text-xs italic leading-[19.5px]">“{quote}”</blockquote>
+            <figcaption className="mt-4 flex items-center gap-3 border-t border-[#f5f5f5] pt-3">
+              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-[#f15a22] font-[family-name:var(--font-nestt-montserrat)] text-xs font-bold text-white">
+                {name.split(" ").map((part) => part[0]).join("")}
+              </span>
+              <div>
+                <p className="font-[family-name:var(--font-nestt-montserrat)] text-xs font-bold leading-4">{name}</p>
+                <p className="font-[family-name:var(--font-nestt-inter)] text-[10px] leading-[15px] text-[#727272]">{location}</p>
+              </div>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+  );
 }

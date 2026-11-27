@@ -56,7 +56,16 @@ export class MailService {
     });
   }
 
-  private async send(to: string, subject: string, text: string, headers?: Record<string, string>) {
+  sendVendorOrder(input: {
+    recipient: string; subject: string; message: string; requestId: string;
+    invoice?: { filename: string; buffer: Buffer };
+  }) {
+    return this.send(input.recipient, input.subject, input.message, {
+      'Resend-Idempotency-Key': `vendor-order/${input.requestId}`,
+    }, input.invoice);
+  }
+
+  private async send(to: string, subject: string, text: string, headers?: Record<string, string>, invoice?: { filename: string; buffer: Buffer }) {
     try {
       await this.mailer.sendMail({
         from: this.config.values.MAIL_FROM,
@@ -64,6 +73,7 @@ export class MailService {
         subject,
         text,
         headers,
+        ...(invoice && { attachments: [{ filename: invoice.filename, content: invoice.buffer, contentType: 'application/pdf' }] }),
       });
     } catch {
       throw new ServiceUnavailableException(

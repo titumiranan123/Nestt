@@ -3,121 +3,114 @@ import { env } from "@/lib/env";
 import { isStaffRole } from "@/lib/rbac/roles";
 import type { StaffRole } from "@/lib/rbac/roles";
 import { isPermission, type Permission } from "@/lib/rbac/permissions";
+import { forwardApiContext, storeApiDevice } from "@/lib/backend-context";
 
-type RefreshResult = {
-  accessToken: string;
-  refreshToken: string;
-  expiresIn: number;
-  user: { id: string; name: string; email?: string | null; role: StaffRole; permissions: Permission[] };
-};
+type RotatedTokens = { accessToken: string; refreshToken: string; accessTokenExpiresAt: number };
+type StaffProfile = { id: string; name: string; email?: string | null; role: StaffRole; permissions: Permission[] };
+type ProfileResult =
+  | { status: "valid"; user: StaffProfile }
+  | { status: "expired" | "unavailable" };
+type RefreshResult = { tokens: RotatedTokens; profile: ProfileResult } | { status: "expired" | "unavailable" };
 
-type RotatedTokens = Omit<RefreshResult, "user">;
+const refreshes = new Map<string, Promise<RefreshResult>>();
+// The BFF attaches the new cookie to the upstream response. Keep the result
+// available while a long-running upload or export can still be in flight.
+const refreshResultGraceMs = 135_000;
 
-class RefreshVerificationError extends Error {
-  constructor(readonly rotated: RotatedTokens) {
-    super("The refreshed account is not permitted to use the admin panel.");
-  }
-}
-
-const refreshes = new Map<string, { promise: Promise<RefreshResult>; expiresAt: number }>();
-const refreshResultGraceMs = 15_000;
-
-async function requestRefresh(refreshToken: string, expectedUserId?: string): Promise<RefreshResult> {
-  const response = await fetch(`${env.BACKEND_API_URL}/auth/token/refresh`, {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ refreshToken }),
-    cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!response.ok) throw new Error("Refresh rejected");
-  const payload: unknown = await response.json();
-  if (typeof payload !== "object" || payload === null) throw new Error("Invalid refresh response");
-  const result = payload as Partial<RotatedTokens>;
-  if (typeof result.accessToken !== "string" || typeof result.refreshToken !== "string" || typeof result.expiresIn !== "number") {
-    throw new Error("Invalid refresh response");
-  }
-  let meResponse: Response;
+async function readStaffProfile(accessToken: string, expectedUserId: string, incoming: Headers): Promise<ProfileResult> {
   try {
-    meResponse = await fetch(`${env.BACKEND_API_URL}/auth/me`, {
-      headers: { authorization: `Bearer ${result.accessToken}`, accept: "application/json" },
+    const response = await fetch(`${env.BACKEND_API_URL}/auth/me`, {
+      headers: await forwardApiContext(incoming, new Headers({ authorization: `Bearer ${accessToken}`, accept: "application/json" })),
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
     });
+    await storeApiDevice(response);
+    if (response.status === 401 || response.status === 403) return { status: "expired" };
+    if (!response.ok) return { status: "unavailable" };
+
+    const payload: unknown = await response.json();
+    if (typeof payload !== "object" || payload === null || !("user" in payload) ||
+        typeof payload.user !== "object" || payload.user === null) return { status: "unavailable" };
+    const { id, name, email, role, permissions } = payload.user as Partial<StaffProfile>;
+    if (id !== expectedUserId || !isStaffRole(role)) return { status: "expired" };
+    if (typeof name !== "string" || !Array.isArray(permissions) || !permissions.every(isPermission)) {
+      return { status: "unavailable" };
+    }
+    return { status: "valid", user: { id, name, email: typeof email === "string" ? email : null, role, permissions } };
   } catch {
-    throw new RefreshVerificationError(result as RotatedTokens);
+    return { status: "unavailable" };
   }
-  if (!meResponse.ok) throw new RefreshVerificationError(result as RotatedTokens);
-  let mePayload: unknown;
-  try { mePayload = await meResponse.json(); } catch { throw new RefreshVerificationError(result as RotatedTokens); }
-  if (typeof mePayload !== "object" || mePayload === null || !("user" in mePayload)) {
-    throw new RefreshVerificationError(result as RotatedTokens);
-  }
-  const user = mePayload.user;
-  const role = typeof user === "object" && user !== null && "role" in user ? user.role : undefined;
-  if (typeof user !== "object" || user === null || !("id" in user) || !("name" in user) || !("role" in user) ||
-      typeof user.id !== "string" || typeof user.name !== "string" || typeof user.role !== "string" ||
-      ("email" in user && user.email !== null && typeof user.email !== "string") ||
-      !("permissions" in user) || !Array.isArray(user.permissions) || !user.permissions.every(isPermission) ||
-      (expectedUserId && user.id !== expectedUserId) || typeof role !== "string" || !isStaffRole(role)) {
-    throw new RefreshVerificationError(result as RotatedTokens);
-  }
-  return { ...(result as RotatedTokens), user: { id: user.id, name: user.name, email: "email" in user && typeof user.email === "string" ? user.email : null, role, permissions: user.permissions } };
 }
 
-export async function rotateAuthToken(token: JWT): Promise<JWT> {
-  if (token.authError === "RefreshTokenError") return token;
-  if (!token.refreshToken || typeof token.refreshToken !== "string") {
-    return { ...token, authError: "RefreshTokenError" };
-  }
-  const currentExpiry = typeof token.accessTokenExpiresAt === "number" ? token.accessTokenExpiresAt : 0;
-  if (currentExpiry > Date.now() + 60_000) return token;
-
-  const key = token.refreshToken;
-  let entry = refreshes.get(key);
-  if (entry && entry.expiresAt <= Date.now()) {
-    refreshes.delete(key);
-    entry = undefined;
-  }
-  if (!entry) {
-    const promise = requestRefresh(key, token.sub);
-    entry = { promise, expiresAt: Number.POSITIVE_INFINITY };
-    refreshes.set(key, entry);
-    void promise.then(
-      () => {
-        entry!.expiresAt = Date.now() + refreshResultGraceMs;
-        const expiryTimer = setTimeout(() => {
-          if (refreshes.get(key) === entry) refreshes.delete(key);
-        }, refreshResultGraceMs);
-        expiryTimer.unref?.();
-      },
-      () => { if (refreshes.get(key) === entry) refreshes.delete(key); },
-    );
-  }
+async function requestRefresh(refreshToken: string, userId: string, incoming: Headers): Promise<RefreshResult> {
   try {
-    const result = await entry.promise;
-    return {
-      ...token,
-      sub: result.user.id,
-      name: result.user.name,
-      email: result.user.email ?? token.email,
-      role: result.user.role,
-      permissions: [...result.user.permissions],
-      accessToken: result.accessToken,
-      refreshToken: result.refreshToken,
-      accessTokenExpiresAt: Date.now() + result.expiresIn * 1000,
-      authError: undefined,
-    };
-  } catch (error) {
-    if (error instanceof RefreshVerificationError) {
-      return {
-        ...token,
-        accessToken: error.rotated.accessToken,
-        refreshToken: error.rotated.refreshToken,
-        accessTokenExpiresAt: Date.now() + error.rotated.expiresIn * 1000,
-        authError: "RefreshTokenError",
-      };
-    }
-    return { ...token, authError: "RefreshTokenError" };
+    const startedAt = Date.now();
+    const response = await fetch(`${env.BACKEND_API_URL}/auth/token/refresh`, {
+      method: "POST",
+      headers: await forwardApiContext(incoming, new Headers({ "content-type": "application/json", accept: "application/json" })),
+      body: JSON.stringify({ refreshToken }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+    await storeApiDevice(response);
+    if (response.status === 400 || response.status === 401 || response.status === 403) return { status: "expired" };
+    if (!response.ok) return { status: "unavailable" };
+
+    const payload: unknown = await response.json();
+    if (typeof payload !== "object" || payload === null) return { status: "unavailable" };
+    const { accessToken, refreshToken: nextRefreshToken, expiresIn } = payload as Partial<{
+      accessToken: string;
+      refreshToken: string;
+      expiresIn: number;
+    }>;
+    if (typeof accessToken !== "string" || !accessToken || typeof nextRefreshToken !== "string" || !nextRefreshToken ||
+        typeof expiresIn !== "number" || !Number.isFinite(expiresIn) || expiresIn <= 0) return { status: "unavailable" };
+    const tokens = { accessToken, refreshToken: nextRefreshToken, accessTokenExpiresAt: startedAt + expiresIn * 1000 };
+    return { tokens, profile: await readStaffProfile(accessToken, userId, incoming) };
+  } catch {
+    return { status: "unavailable" };
   }
+}
+
+function refreshOnce(refreshToken: string, userId: string, incoming: Headers): Promise<RefreshResult> {
+  const pending = refreshes.get(refreshToken);
+  if (pending) return pending;
+
+  const request = requestRefresh(refreshToken, userId, incoming);
+  refreshes.set(refreshToken, request);
+  void request.then((result) => {
+    if ("tokens" in result) {
+      // Requests already sent with the previous cookie can reuse this rotation.
+      const expiryTimer = setTimeout(() => refreshes.delete(refreshToken), refreshResultGraceMs);
+      expiryTimer.unref?.();
+    } else {
+      refreshes.delete(refreshToken);
+    }
+  });
+  return request;
+}
+
+function applyProfile(token: JWT, profile: ProfileResult): { token: JWT; unavailable?: true } {
+  if (profile.status === "valid") {
+    const { id, name, email, role, permissions } = profile.user;
+    return { token: { ...token, sub: id, name, email: email ?? token.email, role, permissions, refreshPending: undefined } };
+  }
+  if (profile.status === "unavailable") return { token: { ...token, refreshPending: true }, unavailable: true };
+  return { token: { ...token, authError: "RefreshTokenError", refreshPending: undefined } };
+}
+
+export async function rotateAuthToken(token: JWT, incoming: Headers, force = false): Promise<{ token: JWT; unavailable?: true }> {
+  if (token.authError === "RefreshTokenError") return { token };
+  if (!token.sub || !token.refreshToken) return { token: { ...token, authError: "RefreshTokenError" } };
+
+  const expiresAt = token.accessTokenExpiresAt ?? 0;
+  if (!force && token.accessToken && expiresAt > Date.now() + 60_000) {
+    if (!token.refreshPending) return { token };
+    return applyProfile(token, await readStaffProfile(token.accessToken, token.sub, incoming));
+  }
+
+  const result = await refreshOnce(token.refreshToken, token.sub, incoming);
+  if ("tokens" in result) return applyProfile({ ...token, ...result.tokens }, result.profile);
+  if (result.status === "unavailable") return { token, unavailable: true };
+  return { token: { ...token, authError: "RefreshTokenError" } };
 }

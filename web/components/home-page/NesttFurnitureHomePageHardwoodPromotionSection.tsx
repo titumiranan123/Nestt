@@ -1,6 +1,32 @@
 import Image from "next/image";
-import { HomePageArrowRightIcon } from "./nestt-furniture-home-page-icons";
+import { HomePagePromotionDetails } from "./HomePagePromotionDetails";
+import { HomePageDesignIcon } from "./nestt-furniture-home-page-icons";
 
-export function NesttFurnitureHomePageHardwoodPromotionSection() {
-  return <section className="px-6 pt-12"><div className="mx-auto grid min-h-[432px] max-w-[1392px] overflow-hidden bg-[#171717] lg:grid-cols-[1fr_1fr]"><div className="flex flex-col justify-center px-8 py-10 text-white sm:px-12"><p className="w-fit border border-[#f15a22] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#f15a22]">Nestt Festive Mega Savings</p><h2 className="mt-5 max-w-[520px] text-[40px] font-semibold leading-[1.12] tracking-[-0.035em]">Up to 25% Off Crafted Hardwood Essentials</h2><p className="mt-4 max-w-[480px] text-[14px] leading-6 text-white/65">Timeless hardwood pieces, thoughtfully crafted for the way you live. Make room for lasting design at a special price.</p><div className="mt-6 flex flex-wrap items-center gap-3"><a className="inline-flex cursor-pointer items-center gap-3 bg-[#f15a22] px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] hover:bg-white hover:text-[#171717]" href="#fresh-arrivals">Shop the collection <HomePageArrowRightIcon /></a><span className="text-[11px] text-white/65">Use code <b className="text-white">NESTT2025</b> · Offer ends soon</span></div></div><div className="relative min-h-[280px]"><Image className="object-cover" src="/assets/figma-home/promo-image.png" alt="Crafted hardwood furniture in a warmly lit home" fill sizes="(max-width: 1024px) 100vw, 50vw" /></div></div></section>;
+export function NesttFurnitureHomePageHardwoodPromotionSection({ designPreview }: { designPreview: boolean }) {
+  return (
+    <section id="offers" aria-labelledby="hardwood-promotion-title"
+      className="grid items-center gap-8 overflow-hidden border border-[#e5e5ea] bg-[#1a1a1a] p-6 text-white sm:p-10 lg:grid-cols-12 lg:p-12">
+      <div className="grid justify-items-start gap-4 lg:col-span-7">
+        <p className="inline-flex items-center gap-2 rounded-full bg-[#f15a22] px-3 py-1 text-[11px] font-bold uppercase leading-[16.5px] tracking-[0.55px]">
+          <HomePageDesignIcon name="offer" /> Nestt Festive Mega Savings
+        </p>
+        <h2 id="hardwood-promotion-title" className="pt-[1.75px] text-[34px] font-bold leading-[1.2] md:text-[48px]">
+          Up to 25% Off Crafted<br className="hidden lg:block" /> Hardwood Essentials
+        </h2>
+        <p className="max-w-[576px] text-sm leading-5 text-white/80">
+          Upgrade your home aesthetic with seasoned timber dining and living room collections.<br className="hidden xl:block" /> Enter promo code or visit any Nestt showroom across the country.
+        </p>
+        <HomePagePromotionDetails endAt={process.env.NESTT_PROMOTION_END} designPreview={designPreview} />
+      </div>
+      <div className="relative aspect-[448/336] w-full max-w-[448px] overflow-hidden border border-white/15 shadow-2xl lg:col-span-5 lg:justify-self-end">
+        <Image src="/assets/figma-home/promo-image.png" alt="Timber dining furniture in a sunlit room" fill
+          sizes="(min-width: 1024px) 448px, 90vw" className="object-cover" />
+        <div className="absolute inset-0 bg-linear-to-t from-black/80 via-transparent to-transparent" />
+        <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold leading-[16.5px]">
+          <span>CERTIFIED BEECH SOLID WOOD</span>
+          <span className="bg-[#f15a22] px-2 py-0.5">25% SAVINGS</span>
+        </div>
+      </div>
+    </section>
+  );
 }

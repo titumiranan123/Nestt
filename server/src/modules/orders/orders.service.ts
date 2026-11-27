@@ -15,6 +15,10 @@ import type {
   CreateAdminOrder,
   CreateOrder,
   CreateOrderRemark,
+  EditAdminOrder,
+  ExportOrders,
+  OrderCourier,
+  QuoteAdminOrder,
   ListOrders,
   QuoteOrder,
   PublicStorefrontCheckout,
@@ -27,7 +31,7 @@ import type {
   UpdatePaymentStatus,
   UpdateReturnStatus,
 } from './dto/order.schemas.js';
-import { OrdersRepository } from './orders.repository.js';
+import { OrdersRepository, partialPosCollection } from './orders.repository.js';
 import { CheckoutPhoneService } from './checkout-phone.service.js';
 import { PaymentConfigService } from '../payments/payment-config.service.js';
 import { AuthService } from '../auth/auth.service.js';
@@ -38,8 +42,9 @@ const allowedTransitions: Record<OrderStatus, OrderStatus[]> = {
   CONFIRMED: [OrderStatus.PROCESSING, OrderStatus.CANCELLED],
   PROCESSING: [OrderStatus.SHIPPED, OrderStatus.CANCELLED],
   SHIPPED: [OrderStatus.DELIVERED],
-  DELIVERED: [],
+  DELIVERED: [OrderStatus.RETURNED],
   CANCELLED: [],
+  RETURNED: [],
 };
 
 const returnTransitions: Record<ReturnStatus, ReturnStatus[]> = {
@@ -191,9 +196,44 @@ export class OrdersService {
     return this.repository.listAll(query);
   }
 
-  createAdmin(actorId: string, input: CreateAdminOrder) {
+  exportCsv(query: ExportOrders) {
+    return this.repository.exportCsv(query);
+  }
+
+  editAdmin(id: string, input: EditAdminOrder) {
+    return this.repository.editAdminOrder(id, input);
+  }
+
+  saveCourier(id: string, input: OrderCourier) {
+    return this.repository.saveCourier(id, input);
+  }
+
+  deleteCancelledAdminOrder(id: string) {
+    return this.repository.deleteCancelledAdminOrder(id);
+  }
+
+  async createAdmin(actorId: string, input: CreateAdminOrder) {
     const orderCode = `NST-POS-${Date.now().toString(36).toUpperCase()}-${randomBytes(4).toString('hex').toUpperCase()}`;
-    return this.repository.createAdmin(orderCode, actorId, input);
+    if (!input.requestId) return this.repository.createAdmin(orderCode, actorId, input);
+    const key = 'POS-' + createHash('sha256').update(`${actorId}:${input.requestId}`).digest('hex').slice(0, 24);
+    const fingerprint = createHash('sha256').update(JSON.stringify(input)).digest('hex');
+    const existing = await this.repository.findAdminRequest(key, fingerprint);
+    if (existing) return existing;
+    try {
+      return await this.repository.createAdmin(orderCode, actorId, input, { key, fingerprint });
+    } catch (error) {
+      const committed = await this.repository.findAdminRequest(key, fingerprint);
+      if (committed) return committed;
+      throw error;
+    }
+  }
+
+  quoteAdmin(input: QuoteAdminOrder) {
+    return this.repository.quoteAdminOrder(input);
+  }
+
+  searchOfflineProducts(search: string) {
+    return this.repository.searchOfflineProducts(search);
   }
 
   async getById(id: string) {
@@ -214,7 +254,7 @@ export class OrdersService {
     }
     if (
       input.status === OrderStatus.CANCELLED &&
-      order.paymentStatus === PaymentStatus.PAID
+      (order.paymentStatus === PaymentStatus.PAID || partialPosCollection(order.metadata ?? null).greaterThan(0))
     ) {
       throw new ConflictException(
         'Paid orders must be refunded before cancellation',

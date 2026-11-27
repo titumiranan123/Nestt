@@ -4,8 +4,8 @@ import { queryOptions, useMutation, useQueryClient, type QueryClient } from "@ta
 import { dashboardKeys } from "@/features/dashboard/keys";
 import { inventoryKeys } from "@/features/inventory/keys";
 import { productKeys } from "@/features/products/keys";
-import { ordersApi } from "./api";
-import type { OrderFilters, OrderStatus, PaymentActionStatus, ReturnActionStatus } from "./types";
+import { offlineOrdersApi, ordersApi } from "./api";
+import type { AdminOrderQuoteInput, CourierInput, EditOrderInput, OfflineOrderFilters, OrderFilters, OrderRecord, PaymentActionStatus, RemarkInput, ReturnActionStatus, StatusInput, VendorOrderInput } from "./types";
 
 const orderKeys = {
   all: ["admin", "orders"] as const,
@@ -16,6 +16,31 @@ const orderKeys = {
 export const orderQueries = {
   list: (filters: OrderFilters) => queryOptions({ queryKey: orderKeys.list(filters), queryFn: ({ signal }) => ordersApi.list(filters, signal) }),
   detail: (id: string) => queryOptions({ queryKey: orderKeys.detail(id), queryFn: ({ signal }) => ordersApi.get(id, signal) }),
+};
+
+export const offlineOrderQueries = {
+  list: (filters: OfflineOrderFilters) => queryOptions({
+    queryKey: ["admin", "orders", "offline", "list", filters],
+    queryFn: ({ signal }) => offlineOrdersApi.list(filters, signal),
+  }),
+  quote: (input: AdminOrderQuoteInput) => queryOptions({
+    queryKey: ["admin", "orders", "offline", "quote", input],
+    queryFn: ({ signal }) => offlineOrdersApi.quote(input, signal),
+    retry: false,
+    staleTime: 0,
+    meta: { silent: true },
+  }),
+  products: (search: string) => queryOptions({
+    queryKey: ["admin", "orders", "offline", "products", search],
+    queryFn: ({ signal }) => offlineOrdersApi.products(search, signal),
+    staleTime: 30_000,
+    retry: false,
+    meta: { silent: true },
+  }),
+  areas: queryOptions({
+    queryKey: ["admin", "orders", "offline", "delivery-areas"],
+    queryFn: ({ signal }) => offlineOrdersApi.areas(signal),
+  }),
 };
 
 function refreshOrderData(client: QueryClient, stockChanged: boolean) {
@@ -31,10 +56,10 @@ function refreshOrderData(client: QueryClient, stockChanged: boolean) {
   ]);
 }
 
-export function useCreateOrder() {
+function useOrderCreation<Input>(createOrder: (input: Input) => Promise<OrderRecord>) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ordersApi.create,
+    mutationFn: createOrder,
     meta: { successMessage: "Order created." },
     onSuccess: (order) => {
       client.setQueryData(orderKeys.detail(order.id), order);
@@ -43,11 +68,19 @@ export function useCreateOrder() {
   });
 }
 
+export function useCreateOrder() {
+  return useOrderCreation(ordersApi.create);
+}
+
+export function useCreateOfflineOrder() {
+  return useOrderCreation(offlineOrdersApi.create);
+}
+
 export function useOrderActions(id: string) {
   const client = useQueryClient();
   const queryKey = orderKeys.detail(id);
   const status = useMutation({
-    mutationFn: ({ status, note }: { status: OrderStatus; note?: string }) => ordersApi.updateStatus(id, status, note),
+    mutationFn: (input: StatusInput) => ordersApi.updateStatus(id, input),
     onSuccess: (order) => {
       client.setQueryData(queryKey, order);
       return refreshOrderData(client, order.status === "CANCELLED");
@@ -60,7 +93,7 @@ export function useOrderActions(id: string) {
     meta: { successMessage: "Payment status updated." },
   });
   const remark = useMutation({
-    mutationFn: ({ note, isInternal }: { note: string; isInternal: boolean }) => ordersApi.addRemark(id, note, isInternal),
+    mutationFn: (input: RemarkInput) => ordersApi.addRemark(id, input),
     onSuccess: () => client.invalidateQueries({ queryKey }),
     meta: { successMessage: "Remark saved." },
   });
@@ -69,5 +102,31 @@ export function useOrderActions(id: string) {
     onSuccess: () => client.invalidateQueries({ queryKey }),
     meta: { successMessage: "Return status updated." },
   });
-  return { status, payment, remark, orderReturn };
+  const courier = useMutation({
+    mutationFn: (input: CourierInput) => ordersApi.courier(id, input),
+    onSuccess: (order) => {
+      client.setQueryData(queryKey, order);
+      return refreshOrderData(client, false);
+    },
+    meta: { successMessage: "Courier details updated." },
+  });
+  const edit = useMutation({
+    mutationFn: (input: EditOrderInput) => ordersApi.edit(id, input),
+    onSuccess: (order, input) => {
+      client.setQueryData(queryKey, order);
+      return refreshOrderData(client, !!input.items);
+    },
+    meta: { successMessage: "Order saved." },
+  });
+  const remove = useMutation({
+    mutationFn: () => ordersApi.remove(id),
+    onSuccess: () => refreshOrderData(client, false),
+    meta: { successMessage: "Order deleted." },
+  });
+  const vendor = useMutation({
+    mutationFn: (input: VendorOrderInput) => ordersApi.vendor(id, input),
+    onSuccess: () => client.invalidateQueries({ queryKey }),
+    meta: { successMessage: "Order email sent to vendor." },
+  });
+  return { status, payment, remark, orderReturn, courier, edit, remove, vendor };
 }

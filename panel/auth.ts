@@ -1,10 +1,12 @@
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import { env, isSecureCookie } from "@/lib/env";
+import { env } from "@/lib/env";
 import { isStaffRole } from "@/lib/rbac/roles";
 import { isPermission, type Permission } from "@/lib/rbac/permissions";
-import { rotateAuthToken } from "@/lib/auth/token";
+import { sessionCookie, sessionMaxAge } from "@/lib/auth/session-cookie";
 import { readLoginCredentials } from "@/lib/auth/validation";
+import { forwardApiContext, storeApiDevice } from "@/lib/backend-context";
+import { headers } from "next/headers";
 
 type BackendLogin = {
   user: { id: string; name: string; email: string; role: string; permissions: Permission[] };
@@ -45,7 +47,7 @@ async function revokeRefreshToken(refreshToken: string): Promise<void> {
   try {
     await fetch(`${env.BACKEND_API_URL}/auth/logout`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: await forwardApiContext(await headers(), new Headers({ "content-type": "application/json" })),
       body: JSON.stringify({ refreshToken }),
       cache: "no-store",
       signal: AbortSignal.timeout(5_000),
@@ -57,13 +59,8 @@ async function revokeRefreshToken(refreshToken: string): Promise<void> {
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: env.AUTH_TRUST_HOST,
-  session: { strategy: "jwt", maxAge: 30 * 24 * 60 * 60 },
-  cookies: {
-    sessionToken: {
-      name: isSecureCookie ? "__Secure-authjs.session-token" : "authjs.session-token",
-      options: { httpOnly: true, sameSite: "lax", path: "/", secure: isSecureCookie },
-    },
-  },
+  session: { strategy: "jwt", maxAge: sessionMaxAge },
+  cookies: { sessionToken: sessionCookie },
   pages: { signIn: "/login" },
   providers: [
     Credentials({
@@ -71,18 +68,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const parsed = readLoginCredentials(credentials.email, credentials.password);
         if (!parsed) throw new AdminCredentialsSignin("INVALID_CREDENTIALS");
         let response: Response;
         try {
           response = await fetch(`${env.BACKEND_API_URL}/auth/email/login`, {
             method: "POST",
-            headers: { "content-type": "application/json", accept: "application/json" },
+            headers: await forwardApiContext(request.headers, new Headers({ "content-type": "application/json", accept: "application/json" })),
             body: JSON.stringify(parsed),
             cache: "no-store",
             signal: AbortSignal.timeout(10_000),
           });
+          await storeApiDevice(response);
         } catch {
           throw new AdminCredentialsSignin("SERVER_UNAVAILABLE");
         }
@@ -126,12 +124,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.accessTokenExpiresAt = authUser.accessTokenExpiresAt;
       }
       if (!Array.isArray(token.permissions)) token.permissions = [];
-      return rotateAuthToken(token);
+      return token;
     },
     async session({ session, token }) {
       session.error = token.authError;
       if (token.authError || !token.sub || !isStaffRole(token.role)) {
-        delete (session as { user?: typeof session.user }).user;
+        (session as { user?: typeof session.user }).user = undefined;
         return session;
       }
       session.user = {

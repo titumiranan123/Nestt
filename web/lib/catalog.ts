@@ -12,6 +12,12 @@ export type ProductVariantOption = {
   displayImage?: string | null;
   swatch?: string | null;
 };
+export type CatalogAttribute = {
+  id: string;
+  slug: string;
+  showInFilter?: boolean;
+  options: { id: string; name: string; value?: string | null }[];
+};
 export type ProductVariant = {
   id: string;
   name: string;
@@ -22,16 +28,20 @@ export type ProductVariant = {
   isOnSale?: boolean;
   media?: ProductMedia[];
   variantOptions?: ProductVariantOption[];
+  specification?: ProductSpecification | null;
 };
 
-export type CatalogProduct = {
+export type ProductBadgeFlags = {
+  isNewArrival?: boolean;
+  isBestSeller?: boolean;
+};
+
+export type CatalogProduct = ProductBadgeFlags & {
   id: string;
   name: string;
   slug: string;
   description?: string | null;
   isFeatured?: boolean;
-  isNewArrival?: boolean;
-  isBestSeller?: boolean;
   isPriceOnRequest?: boolean;
   avgRating?: number | string | null;
   totalReviews?: number;
@@ -46,7 +56,6 @@ export type CatalogProduct = {
 export type ProductDetailVariant = ProductVariant & {
   description?: string | null;
   features?: string[];
-  specification?: ProductSpecification | null;
   arAsset?: { modelUrl: string; usdzUrl?: string | null; placement: string } | null;
 };
 

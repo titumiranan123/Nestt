@@ -25,13 +25,11 @@ async function requestApi(path: string, options: ApiRequestOptions): Promise<Res
     cache: "no-store",
     headers: { accept: "application/json", ...Object.fromEntries(new Headers(init.headers)) },
   });
-  if (response.status === 401 && authRequired) {
-    await forceSignOut();
-    throw new ApiError("Your session has expired. Sign in again.", { status: 401 });
-  }
   if (!response.ok) {
     let payload: unknown;
     try { payload = await response.json(); } catch { payload = null; }
+    if (response.status === 401 && authRequired && typeof payload === "object" && payload !== null &&
+        "error" in payload && payload.error === "SessionExpired") await forceSignOut();
     throw toApiError(payload, response.status);
   }
   return response;
@@ -43,7 +41,7 @@ export async function apiClient<T>(path: string, options: ApiRequestOptions = {}
   return response.json() as Promise<T>;
 }
 
-export async function apiDownload(path: string): Promise<Blob> {
-  const response = await requestApi(path, { headers: { accept: "text/csv" } });
+export async function apiDownload(path: string, accept = "text/csv"): Promise<Blob> {
+  const response = await requestApi(path, { headers: { accept } });
   return response.blob();
 }

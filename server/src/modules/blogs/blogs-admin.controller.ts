@@ -42,8 +42,10 @@ import type {
   UpdateBlogTag,
 } from './dto/blog.schemas.js';
 import { BlogsService } from './blogs.service.js';
+import { InvalidatePublicCache } from '../../common/api-policy/public-cache.js';
 
 @Controller('admin')
+@InvalidatePublicCache('content')
 @UseGuards(JwtAuthGuard, BlogAdminGuard, PermissionsGuard)
 @Roles(RoleEnum.ADMIN, RoleEnum.SUPER_ADMIN, RoleEnum.MANAGER, RoleEnum.SUPPORT)
 export class BlogsAdminController {

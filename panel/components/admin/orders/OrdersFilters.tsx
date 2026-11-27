@@ -1,10 +1,31 @@
-import { ListFilter } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
+import { orderField, orderStatuses, paymentStatuses, readable } from "./orderUi";
 
-import AdminIcon from "@/components/admin/AdminIcon";
-
-export function OrdersFilters({ search, status, payment, onSearch, onStatus, onPayment, onReset }: { search: string; status: string; payment: string; onSearch: (value: string) => void; onStatus: (value: string) => void; onPayment: (value: string) => void; onReset: () => void }) {
-  const statusOptions = ["All statuses", "PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"];
-  const paymentOptions = ["All payments", "UNPAID", "PENDING", "PAID", "FAILED", "PARTIALLY_REFUNDED", "REFUNDED"];
-  const label = (value: string) => value === "All statuses" || value === "All payments" ? value : value.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
-  return <div className="flex flex-col gap-4 border-b border-brand/10 bg-gradient-to-r from-brand-soft/35 to-white p-4 lg:flex-row lg:items-center lg:justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-brand">Order management</p><h2 className="mt-1 text-lg font-bold text-brand-dark">All Orders</h2><p className="mt-1 text-sm text-gray-500">Search and filter live orders.</p></div><div className="grid gap-2 sm:grid-cols-[minmax(200px,1fr)_auto_auto_auto]"><label className="flex h-10 items-center gap-2 rounded-lg border border-brand/15 bg-white px-3 text-brand"><AdminIcon name="search" size={16}/><input className="min-w-0 flex-1 border-0 bg-transparent text-sm text-gray-700 outline-none placeholder:text-gray-400" value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Search order or customer"/></label><select className="h-10 rounded-lg border border-brand/15 bg-white px-3 text-sm text-gray-600 outline-none focus:border-accent focus:ring-2 focus:ring-accent/10" aria-label="Filter by status" value={status} onChange={(event) => onStatus(event.target.value)}>{statusOptions.map((option) => <option key={option} value={option === "All statuses" ? "" : option}>{label(option)}</option>)}</select><select className="h-10 rounded-lg border border-brand/15 bg-white px-3 text-sm text-gray-600 outline-none focus:border-accent focus:ring-2 focus:ring-accent/10" aria-label="Filter by payment" value={payment} onChange={(event) => onPayment(event.target.value)}>{paymentOptions.map((option) => <option key={option} value={option === "All payments" ? "" : option}>{label(option)}</option>)}</select><button type="button" className="grid h-10 place-items-center rounded-lg border border-accent/20 bg-orange-50 px-3 text-accent transition hover:bg-accent hover:text-white" aria-label="Reset filters" onClick={onReset}><ListFilter size={16} strokeWidth={1.8}/></button></div></div>;
+export function OrdersFilters({ search, status, payment, onSearch, onStatus, onPayment }: {
+  search: string; status: string; payment: string;
+  onSearch: (value: string) => void; onStatus: (value: string) => void; onPayment: (value: string) => void;
+}) {
+  return (
+    <div className="mb-5 grid gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm md:grid-cols-3">
+      <div className="relative">
+        <select className={`${orderField} cursor-pointer appearance-none pl-4 pr-10`} aria-label="Filter by status" value={status} onChange={(event) => onStatus(event.target.value)}>
+          <option value="">Filter By Status</option>
+          {orderStatuses.map((option) => <option key={option} value={option}>{readable(option)}</option>)}
+        </select>
+        <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-500" />
+      </div>
+      <div className="relative">
+        <select className={`${orderField} cursor-pointer appearance-none pl-4 pr-10`} aria-label="Filter by payment" value={payment} onChange={(event) => onPayment(event.target.value)}>
+          <option value="">Payment Status</option>
+          {paymentStatuses.map((option) => <option key={option} value={option}>{readable(option)}</option>)}
+        </select>
+        <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-500" />
+      </div>
+      <div className="relative">
+        <input type="search" className={`${orderField} pl-4 pr-10`} aria-label="Search orders" placeholder="Order ID, Name or Phone"
+          value={search} onChange={(event) => onSearch(event.target.value)} />
+        <Search size={18} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-500" />
+      </div>
+    </div>
+  );
 }

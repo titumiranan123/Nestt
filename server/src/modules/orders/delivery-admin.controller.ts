@@ -33,8 +33,10 @@ import {
 import type { DeliveryZoneConfigInput } from './dto/order.schemas.js';
 import { DeliveryLocationService } from './delivery-location.service.js';
 import { OrdersService } from './orders.service.js';
+import { InvalidatePublicCache } from '../../common/api-policy/public-cache.js';
 
 @Controller('admin/delivery')
+@InvalidatePublicCache('delivery')
 @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
 @Roles(RoleEnum.ADMIN, RoleEnum.SUPER_ADMIN, RoleEnum.MANAGER, RoleEnum.SUPPORT)
 export class DeliveryAdminController {

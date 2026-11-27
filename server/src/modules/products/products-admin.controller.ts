@@ -9,8 +9,10 @@ import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
 import { upsertARProductAssetSchema } from './dto/ar-product-asset.schemas.js';
 import type { UpsertARProductAsset } from './dto/ar-product-asset.schemas.js';
 import { ProductsService } from './products.service.js';
+import { InvalidatePublicCache } from '../../common/api-policy/public-cache.js';
 
 @Controller('admin/ar-assets')
+@InvalidatePublicCache('catalog')
 @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
 @Roles(RoleEnum.ADMIN, RoleEnum.SUPER_ADMIN)
 export class ProductsAdminController {

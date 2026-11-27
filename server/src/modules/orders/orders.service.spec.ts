@@ -5,6 +5,7 @@ import type { OrdersRepository } from './orders.repository.js';
 import { OrdersService } from './orders.service.js';
 import type { CheckoutPhoneService } from './checkout-phone.service.js';
 import type { PaymentConfigService } from '../payments/payment-config.service.js';
+import { listOrdersSchema, updateOrderStatusSchema } from './dto/order.schemas.js';
 
 function setup() {
   const repository = {
@@ -83,6 +84,27 @@ describe('OrdersService', () => {
     await expect(service.updateStatus('order-1', 'admin-1', { status: 'DELIVERED', isPublic: true })).rejects.toBeInstanceOf(ConflictException);
     repository.findById.mockResolvedValue({ id: 'order-1', status: OrderStatus.PENDING, paymentStatus: PaymentStatus.PAID });
     await expect(service.updateStatus('order-1', 'admin-1', { status: 'CANCELLED', isPublic: true })).rejects.toThrow('Paid orders must be refunded');
+  });
+
+  it('accepts Returned for delivered orders and prevents reopening a returned order', async () => {
+    const { repository, service } = setup();
+    const order = { id: 'order-1', version: 1, paymentStatus: PaymentStatus.PAID };
+    const input = updateOrderStatusSchema.parse({ status: 'RETURNED', isPublic: false });
+    expect(listOrdersSchema.parse({ status: 'RETURNED' }).status).toBe('RETURNED');
+    expect(updateOrderStatusSchema.safeParse({ status: 'PENDING' }).success).toBe(false);
+
+    repository.findById.mockResolvedValue({ ...order, status: OrderStatus.CONFIRMED });
+    await expect(service.updateStatus(order.id, 'admin-1', input)).rejects.toBeInstanceOf(ConflictException);
+    expect(repository.updateStatus).not.toHaveBeenCalled();
+
+    repository.findById.mockResolvedValue({ ...order, status: OrderStatus.DELIVERED });
+    repository.updateStatus.mockResolvedValue({ ...order, status: OrderStatus.RETURNED });
+    await expect(service.updateStatus(order.id, 'admin-1', input)).resolves.toMatchObject({ status: 'RETURNED' });
+    expect(repository.updateStatus).toHaveBeenCalledWith(order.id, 'admin-1', input, order.version);
+
+    repository.findById.mockResolvedValue({ ...order, status: OrderStatus.RETURNED });
+    await expect(service.updateStatus(order.id, 'admin-1', { status: 'DELIVERED', isPublic: true })).rejects.toBeInstanceOf(ConflictException);
+    expect(repository.updateStatus).toHaveBeenCalledTimes(1);
   });
 
   it('maps persistence conflicts and accepts valid payment updates', async () => {

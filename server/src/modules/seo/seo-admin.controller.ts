@@ -29,8 +29,10 @@ import type {
   UpdateSeoMeta,
 } from './dto/seo.schemas.js';
 import { SeoService } from './seo.service.js';
+import { InvalidatePublicCache } from '../../common/api-policy/public-cache.js';
 
 @Controller('admin/seo')
+@InvalidatePublicCache('content')
 @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
 @Roles(RoleEnum.ADMIN, RoleEnum.SUPER_ADMIN, RoleEnum.MANAGER, RoleEnum.SUPPORT)
 export class SeoAdminController {

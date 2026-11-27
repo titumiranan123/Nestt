@@ -8,8 +8,10 @@ import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { ProductsService } from './products.service.js';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
 import { brandInputSchema, type BrandInput } from './dto/brand-input.schema.js';
+import { InvalidatePublicCache } from '../../common/api-policy/public-cache.js';
 
 @Controller('admin/brands')
+@InvalidatePublicCache('catalog')
 @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
 @Roles(RoleEnum.ADMIN, RoleEnum.SUPER_ADMIN, RoleEnum.MANAGER, RoleEnum.SUPPORT)
 export class BrandsAdminController {

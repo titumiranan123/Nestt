@@ -14,9 +14,12 @@ export const sidebarMenu: AdminNavItem[] = [
   { title: "Home", icon: "home", href: "/admin", featureKey: "dashboard", requiredPermission: "dashboard:read" },
   { section: "Main Features" },
   { title: "Orders", icon: "bag", featureKey: "order", children: [{ title: "All Orders", href: "/admin/orders", requiredPermission: "all-orders:read" }] },
-  { title: "Offline Sale (POS)", icon: "store", featureKey: "order", children: [{ title: "Offline Sale", href: "/admin/offiline-sale", requiredPermission: "order:create" }] },
+  { title: "Offline Sale (POS)", icon: "store", featureKey: "order", children: [{ title: "Offline Sale", href: "/admin/offiline-sale", requiredPermission: "all-orders:read" }] },
   { title: "Products", icon: "box", featureKey: "product", children: [
     { title: "All Products", href: "/admin/products", requiredPermission: "product:read" },
+    { title: "Collections", href: "/admin/collections", requiredPermission: "products:read" },
+    { title: "Bundles", href: "/admin/bundels", requiredPermission: "products:read" },
+    { title: "Bundle Categories", href: "/admin/bundels/categories", requiredPermission: "products:read" },
     { title: "Category List", href: "/admin/categories", requiredPermission: "category:read" },
     { title: "Attributes", href: "/admin/products/attributes", requiredPermission: "attribute:read" },
     { title: "Brands", href: "/admin/brands", requiredPermission: "brand:read" },
@@ -52,6 +55,9 @@ export const sidebarMenu: AdminNavItem[] = [
     { title: "Page SEO", href: "/admin/seo/page-seo", requiredPermission: "seo:read" },
     { title: "Robot Config", href: "/admin/seo/robots", featureKey: "robot", requiredPermission: "robot:read" },
     { title: "Sitemap Config", href: "/admin/seo/sitemap", featureKey: "sitemap", requiredPermission: "sitemap:read" },
+  ] },
+  { title: "Website", icon: "store", featureKey: "website", children: [
+    { title: "Store", href: "/admin/website/store", requiredPermission: "website:read" },
   ] },
   { title: "Settings", icon: "settings", featureKey: "policy-setting", children: [
     { title: "General Settings", href: "/admin/settings/general", requiredPermission: "policy-setting:read" },
@@ -136,7 +142,10 @@ export function filterMenuByPermissions(items: AdminNavItem[], permissions: stri
 }
 
 export function permissionForAdminPath(pathname: string): Permission | null {
+  if (/^\/admin\/(collections|bundels)\/create$/.test(pathname)) return "products:create";
+  if (/^\/admin\/(collections|bundels)\/edit\/[^/]+$/.test(pathname)) return "products:update";
   if (pathname === "/admin/products/new") return "products:create";
+  if (pathname === "/admin/offiline-sale/create-order") return "orders:create";
   if (/^\/admin\/products\/[0-9a-f-]{36}$/i.test(pathname)) return "products:update";
   const matches: Array<{ href: string; permission: Permission }> = [];
   const visit = (items: AdminNavItem[]) => {

@@ -36,6 +36,7 @@ export class WishlistController {
             product: {
               select: {
                 id: true, name: true, isPriceOnRequest: true,
+                isNewArrival: true, isBestSeller: true,
                 category: { select: { name: true } },
                 variants: {
                   where: { status: 'active', deletedAt: null },

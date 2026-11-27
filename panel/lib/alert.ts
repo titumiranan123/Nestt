@@ -1,7 +1,9 @@
+import { alertIconOptions } from "./alert-icon";
+
 export async function toastSuccess(message: string): Promise<void> {
   const Swal = (await import("sweetalert2")).default;
   await Swal.mixin({ toast: true, position: "top-end", showConfirmButton: false, timer: 2800, timerProgressBar: true }).fire({
-    icon: "success",
+    ...alertIconOptions("success"),
     titleText: message,
   });
 }
@@ -9,7 +11,7 @@ export async function toastSuccess(message: string): Promise<void> {
 export async function toastError(message: string): Promise<void> {
   const Swal = (await import("sweetalert2")).default;
   await Swal.mixin({ toast: true, position: "top-end", showConfirmButton: false, timer: 3800, timerProgressBar: true }).fire({
-    icon: "error",
+    ...alertIconOptions("error"),
     titleText: message,
   });
 }
@@ -19,7 +21,7 @@ export async function confirmAction(title: string, text?: string): Promise<boole
   const result = await Swal.fire({
     title,
     text,
-    icon: "warning",
+    ...alertIconOptions("warning"),
     showCancelButton: true,
     confirmButtonText: "Continue",
     cancelButtonText: "Cancel",

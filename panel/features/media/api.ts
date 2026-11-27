@@ -6,8 +6,26 @@ export const videoMaxSize = 100 * 1024 * 1024;
 type UploadedMedia = { id: string; path: string };
 
 export type ImageUploadInput = { id: string; file: File; primary: boolean; batchId: string; position: number };
+export type MediaKind = "IMAGE" | "VIDEO";
+export type MediaItem = UploadedMedia & { name: string; size: number };
+
+type MediaPage = {
+  items: MediaItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
 
 export const mediaApi = {
+  list(kind: MediaKind, page: number) {
+    const query = new URLSearchParams({ kind, page: String(page) });
+    return apiClient<MediaPage>(`/admin/media?${query}`);
+  },
+
+  remove(id: string) {
+    return apiClient<void>(`/admin/media/${id}`, { method: "DELETE" });
+  },
+
   uploadImage({ id, file, primary, batchId, position }: ImageUploadInput) {
     const body = new FormData();
     body.set("id", id);

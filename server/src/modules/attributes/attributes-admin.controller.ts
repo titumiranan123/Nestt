@@ -29,8 +29,10 @@ import type {
   UpdateAttributeOption,
 } from './dto/attribute.schemas.js';
 import { AttributesService } from './attributes.service.js';
+import { InvalidatePublicCache } from '../../common/api-policy/public-cache.js';
 
 @Controller('admin/attributes')
+@InvalidatePublicCache('catalog')
 @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
 @Roles(RoleEnum.ADMIN, RoleEnum.SUPER_ADMIN, RoleEnum.MANAGER, RoleEnum.SUPPORT)
 export class AttributesAdminController {

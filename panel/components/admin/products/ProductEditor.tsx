@@ -15,18 +15,26 @@ import { AdminLoadingSkeleton } from "@/components/admin/shared/AdminLoadingSkel
 import { confirmAdminAction } from "@/lib/admin-swal";
 import { ProductContentStep } from "./ProductContentStep";
 import { ProductDetailsStep } from "./ProductDetailsStep";
+import { ProductPairingsEditor } from "./ProductPairingsEditor";
 import { ProductSeoAssemblyStep } from "./ProductSeoAssemblyStep";
 import { ProductVariantsStep, type VariantDraft } from "./ProductVariantsStep";
 
-type TabId = "details" | "variants" | "content" | "assembly";
-const tabs: { id: TabId; label: string }[] = [{ id: "details", label: "Details" }, { id: "variants", label: "Variants" }, { id: "content", label: "Content" }, { id: "assembly", label: "Assembly & guarantee" }];
+type TabId = "details" | "variants" | "content" | "assembly" | "pairings";
+const tabs: { id: TabId; label: string }[] = [
+  { id: "details", label: "Details" },
+  { id: "variants", label: "Variants" },
+  { id: "content", label: "Content" },
+  { id: "assembly", label: "Assembly & guarantee" },
+  { id: "pairings", label: "Complete the Room" },
+];
 
 function emptyProduct(): ProductInput {
   return { name: "", slug: "", tags: [], categoryId: "", brandId: null, description: "", useEnvironment: "indoor", status: "draft", sortOrder: 0, isFeatured: false, isNewArrival: false, isBestSeller: false, isContractGrade: false, isCustomizable: false, isPriceOnRequest: false, customizableTextNote: "", assemblyRequired: true, assemblyDuration: null, assemblyPdfUrl: null, guaranteeDays: null, guaranteeLabel: null, guaranteeUrl: null, features: [], careItems: [], specification: { specs: [] } };
 }
 
 function variantDraft(variant: Product["variants"][number]): VariantDraft {
-  return { id: variant.id, name: variant.name, slug: variant.slug, sku: variant.sku, barcode: variant.barcode, description: variant.description, status: variant.status, sortOrder: variant.sortOrder, isDefault: variant.isDefault, stockQty: variant.stockQty, lowStockAlertQty: variant.lowStockAlertQty, stockStatus: variant.stockStatus, price: Number(variant.price), isOnSale: variant.isOnSale, costPrice: variant.costPrice == null ? null : Number(variant.costPrice), requiresWhiteGlove: variant.requiresWhiteGlove, metaTitle: variant.metaTitle, metaDescription: variant.metaDescription, features: [...variant.features], specification: variant.specification ?? { specs: [] }, variantOptions: variant.variantOptions ?? [], media: variant.media ?? [] };
+  const asset = variant.arAsset;
+  return { id: variant.id, name: variant.name, slug: variant.slug, sku: variant.sku, barcode: variant.barcode, description: variant.description, status: variant.status, sortOrder: variant.sortOrder, isDefault: variant.isDefault, stockQty: variant.stockQty, lowStockAlertQty: variant.lowStockAlertQty, stockStatus: variant.stockStatus, price: Number(variant.price), isOnSale: variant.isOnSale, costPrice: variant.costPrice == null ? null : Number(variant.costPrice), requiresWhiteGlove: variant.requiresWhiteGlove, metaTitle: variant.metaTitle, metaDescription: variant.metaDescription, features: [...variant.features], specification: variant.specification ?? { specs: [] }, variantOptions: variant.variantOptions ?? [], media: variant.media ?? [], arAsset: asset && { modelUrl: asset.modelUrl, usdzUrl: asset.usdzUrl, dimensionsMm: [...asset.dimensionsMm], dimensionsVerified: asset.dimensionsVerified, placement: asset.placement, isPublished: asset.isPublished } };
 }
 
 function numberOrNull(value: number | null | undefined) { return value == null || !Number.isFinite(value) ? null : value; }
@@ -57,7 +65,7 @@ export default function ProductEditor({ productId }: { productId?: string }) {
   const { save } = useProductActions();
   const saving = save.isPending;
   const [errorMessage, setErrorMessage] = useState("");
-  const product = useQuery({ ...productQueries.detail(productId ?? ""), enabled: Boolean(productId) });
+  const product = useQuery({ ...productQueries.detail(productId ?? ""), enabled: Boolean(productId), refetchOnWindowFocus: false });
   const categories = useQuery(categoryQueries.list);
   const brands = useQuery(productQueries.brands);
   const attributes = useQuery(attributeQueries.list);
@@ -80,8 +88,15 @@ export default function ProductEditor({ productId }: { productId?: string }) {
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || tab === "pairings") return;
     setErrorMessage("");
+    const invalidModel = variants.find(({ arAssetChanged, arAsset }) => arAssetChanged && arAsset &&
+      arAsset.dimensionsMm.some((value) => !Number.isFinite(value) || value <= 0 || value > 10_000));
+    if (invalidModel) {
+      setErrorMessage(`Enter width, depth, and height between 0 and 10,000 mm for ${invalidModel.name || "the variant"}.`);
+      setTab("variants");
+      return;
+    }
     const previousProduct = product.data;
     if (previousProduct) {
       const previousVariants = new Map(previousProduct.variants.map((variant) => [variant.id, variant]));
@@ -140,13 +155,14 @@ export default function ProductEditor({ productId }: { productId?: string }) {
         specification: normalizeSpecification(variant.specification),
         variantOptions: (variant.variantOptions ?? []).map((option, optionIndex) => ({ attributeId: option.attributeId, attributeOptionId: option.attributeOptionId, displayValue: option.displayValue, displayImage: option.displayImage, sortOrder: optionIndex })),
         media: (variant.media ?? []).filter((media) => media.url.trim()).map((media, mediaIndex) => ({ url: media.url.trim(), type: media.type ?? "product", alt: media.alt?.trim() || null, isPrimary: mediaIndex === 0, displayOrder: mediaIndex, videoUrl: media.videoUrl ?? null, videoThumbnailUrl: media.videoThumbnailUrl ?? null })),
+        arAsset: variant.arAssetChanged ? variant.arAsset : undefined,
       }));
 
       const retained = new Set(variants.map((variant) => variant.id));
       const saved = await save.mutateAsync({
         id: productId,
         input: productInput,
-        variants: variantInputs.map((input, index) => ({ input, id: variants[index].id })),
+        variants: variantInputs.map((input, index) => ({ input, id: variants[index].id, modelFiles: variants[index].modelFiles })),
         removedVariantIds: (previousProduct?.variants ?? []).filter((variant) => !retained.has(variant.id)).map((variant) => variant.id),
       });
       router.push(`/admin/products/${saved.id}`);
@@ -162,18 +178,41 @@ export default function ProductEditor({ productId }: { productId?: string }) {
   const activeContent = tab === "details" ? <ProductDetailsStep value={form} categories={categories.data ?? []} brands={brands.data ?? []} set={setProductField} />
     : tab === "variants" ? <ProductVariantsStep variants={variants} attributes={attributes.data ?? []} setVariants={setVariants} />
     : tab === "content" ? <ProductContentStep features={form.features ?? []} note={form.customizableTextNote ?? ""} careItems={form.careItems ?? []} specification={form.specification} onFeatures={(features) => setProductField("features", features)} onNote={(note) => setProductField("customizableTextNote", note)} onCareItems={(careItems) => setProductField("careItems", careItems)} onSpecification={(specification) => setProductField("specification", specification)} />
-    : <ProductSeoAssemblyStep value={form} set={(key, next) => setForm((current) => ({ ...current, [key]: next }))} />;
+    : tab === "assembly" ? <ProductSeoAssemblyStep value={form} set={(key, next) => setForm((current) => ({ ...current, [key]: next }))} />
+    : null;
 
   return <form onSubmit={onSubmit} className="space-y-5">
     <header className="rounded-3xl border border-brand/10 bg-gradient-to-r from-brand-soft/65 via-white to-orange-50/55 px-5 py-5 sm:px-6 sm:py-6">
-      <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between"><div><div className="mb-2 flex items-center gap-1 text-xs font-semibold uppercase tracking-[.16em] text-brand"><Link href="/admin" className="hover:text-accent">Dashboard</Link><ChevronRight size={13} /><Link href="/admin/products" className="hover:text-accent">Products</Link><ChevronRight size={13} /><span className="text-accent">{editMode ? "Edit" : "Create"}</span></div><h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{editMode ? "Edit product" : "Create product"}</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Set up product details, variants, customer-facing content, and assembly information.</p></div><div className="flex gap-2"><Link href="/admin/products" className="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"><ArrowLeft size={15} /> Cancel</Link><button type="submit" disabled={saving || !form.name.trim() || !form.categoryId || categories.isError} className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"><Save size={15} />{saving ? "Saving…" : editMode ? "Update product" : "Create product"}</button></div></div>
+      <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
+        <div>
+          <div className="mb-2 flex items-center gap-1 text-xs font-semibold uppercase tracking-[.16em] text-brand"><Link href="/admin" className="hover:text-accent">Dashboard</Link><ChevronRight size={13} /><Link href="/admin/products" className="hover:text-accent">Products</Link><ChevronRight size={13} /><span className="text-accent">{editMode ? "Edit" : "Create"}</span></div>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{editMode ? "Edit product" : "Create product"}</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">Set up product details, variants, customer-facing content, and assembly information.</p>
+        </div>
+        <div className="flex gap-2">
+          <Link href="/admin/products" className="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"><ArrowLeft size={15} /> Cancel</Link>
+          {tab !== "pairings" && <button type="submit" disabled={saving || !form.name.trim() || !form.categoryId || categories.isError}
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50">
+            <Save size={15} />{saving ? "Saving…" : editMode ? "Update product" : "Create product"}
+          </button>}
+        </div>
+      </div>
     </header>
     {errorMessage && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{errorMessage}</p>}
     {categories.isError && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Categories could not be loaded. Try again before saving.</p>}
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
       <div className="space-y-4">
-        <nav aria-label="Product form sections" className="grid grid-cols-2 gap-2 rounded-2xl border border-brand/10 bg-white p-2 md:grid-cols-4">{tabs.map((item) => <button type="button" key={item.id} onClick={() => setTab(item.id)} className={`rounded-lg px-3 py-3 text-sm font-semibold transition ${tab === item.id ? "bg-brand text-white shadow-sm" : "text-gray-600 hover:bg-brand-soft hover:text-brand"}`}>{item.label}</button>)}</nav>
-        {activeContent}
+        <nav aria-label="Product form sections" className={`grid grid-cols-2 gap-2 rounded-2xl border border-brand/10 bg-white p-2 ${editMode ? "lg:grid-cols-5" : "md:grid-cols-4"}`}>
+          {tabs.filter((item) => editMode || item.id !== "pairings").map((item) => <button type="button" key={item.id}
+            aria-pressed={tab === item.id} onClick={() => setTab(item.id)}
+            className={`rounded-lg px-3 py-3 text-sm font-semibold transition ${tab === item.id ? "bg-brand text-white shadow-sm" : "text-gray-600 hover:bg-brand-soft hover:text-brand"}`}>{item.label}</button>)}
+        </nav>
+        <fieldset disabled={saving}>
+          {activeContent}
+          {productId && <div hidden={tab !== "pairings"}>
+            <ProductPairingsEditor key={productId} productId={productId} active={tab === "pairings"} />
+          </div>}
+        </fieldset>
       </div>
       <aside className="space-y-4 xl:sticky xl:top-5">
         <section className="rounded-2xl border border-brand/10 bg-white p-5"><div className="mb-4 flex items-center justify-between"><h2 className="font-semibold text-ink">Workspace progress</h2><span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand">{completion}%</span></div><div className="mb-4 h-2 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-brand transition-[width] duration-300" style={{ width: `${completion}%` }} /></div><p className="text-xs leading-5 text-muted">Complete the core details and add a sellable variant before publishing.</p><button type="button" onClick={() => setProductField("status", "draft")} className="mt-4 block w-full rounded-lg border border-gray-200 px-3 py-2 text-left text-xs font-semibold text-gray-700 hover:border-brand/30">Status <span className="float-right capitalize text-brand">{form.status}</span></button></section>

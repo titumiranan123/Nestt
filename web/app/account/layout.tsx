@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { siteFont } from "@/lib/fonts";
+import { homePageFont } from "@/lib/fonts";
 import { AccountProvider } from "@/components/account/AccountProvider";
 import { AccountShell } from "@/components/account/AccountShell";
 import "@/components/account/account.css";
@@ -16,7 +16,7 @@ export default function AccountLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className={siteFont.className}>
+    <div className={`${homePageFont.className} account-dashboard [font-variation-settings:'opsz'_14]`}>
       <Suspense
         fallback={
           <div className="account-loading" role="status">

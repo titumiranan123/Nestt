@@ -118,6 +118,7 @@ export class AuthService {
   }
 
   async loginEmail(email: string, password: string, ip: string) {
+    const backoff = await this.otp.checkPasswordBackoff('email-login', email, ip);
     await this.otp.enforceLimit('email-login', email, ip, true);
     const user = await this.repo.userByEmail(email);
     const valid = user?.passwordHash
@@ -127,10 +128,13 @@ export class AuthService {
       !valid ||
       !user?.emailVerifiedAt ||
       user.status !== UserStatus.ACTIVE
-    )
+    ) {
+      await this.otp.recordPasswordFailure(backoff);
       throw new UnauthorizedException(
         'Invalid credentials or unverified email',
       );
+    }
+    await this.otp.clearPasswordBackoff(backoff);
     return {
       user: {
         ...this.publicUser(user),
@@ -237,12 +241,17 @@ export class AuthService {
 
   async loginCustomerPhone(input: string, password: string, ip: string) {
     const phone = this.normalizePhone(input);
+    const backoff = await this.otp.checkPasswordBackoff('customer-phone-password-login', phone, ip);
     await this.otp.enforceLimit('customer-phone-password-login', phone, ip, true);
     const user = await this.verifiedPhoneCustomer(phone);
     const valid = user?.passwordHash
       ? await this.crypto.verifyPassword(user.passwordHash, password)
       : (await this.crypto.hashPassword(password), false);
-    if (!user || !valid) throw new UnauthorizedException('Invalid phone number or password');
+    if (!user || !valid) {
+      await this.otp.recordPasswordFailure(backoff);
+      throw new UnauthorizedException('Invalid phone number or password');
+    }
+    await this.otp.clearPasswordBackoff(backoff);
     return { user: this.publicUser(user), ...(await this.tokens.issue(user)) };
   }
 

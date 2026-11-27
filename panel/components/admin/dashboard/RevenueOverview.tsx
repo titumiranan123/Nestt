@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import { formatDashboardMoney, formatRevenueBucket } from "@/features/dashboard/format";
 import { dashboardPeriods, type DashboardPeriod, type RevenuePoint } from "@/features/dashboard/types";
+import { RevenueChartSkeleton } from "./DashboardSkeletons";
 
-const chartLeft = 58;
-const chartRight = 780;
+const chartLeft = 0;
+const chartRight = 722;
+const chartHeight = 250;
 const chartTop = 22;
 const chartBottom = 202;
 const tickCount = 4;
@@ -29,9 +31,10 @@ function smoothPath(points: ChartPoint[]) {
   return path;
 }
 
-export function RevenueOverview({ period, series, feedback }: {
+export function RevenueOverview({ period, series, isLoading, feedback }: {
   period: DashboardPeriod;
   series?: RevenuePoint[];
+  isLoading: boolean;
   feedback: ReactNode;
 }) {
   const label = dashboardPeriods[period];
@@ -41,17 +44,23 @@ export function RevenueOverview({ period, series, feedback }: {
     <article className="min-w-0 rounded-lg border border-t-[3px] border-gray-200 border-t-brand bg-white p-4 sm:p-5">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[.14em] text-brand">Performance</p>
-          <h2 className="mt-1 text-base font-bold text-brand-dark">Revenue overview</h2>
+          <p className="text-xs font-bold uppercase tracking-[.14em] text-brand">Performance</p>
+          <h2 className="mt-1 text-lg font-bold text-brand-dark sm:text-xl">Revenue overview</h2>
           <p className="mt-1 text-sm text-gray-500">{interval} paid revenue · {label}</p>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-2 rounded-full bg-brand-soft px-3 py-1.5 text-xs font-semibold text-brand">
+        <span className="inline-flex shrink-0 items-center gap-2 rounded-full bg-brand-soft px-3 py-1.5 text-sm font-semibold text-brand">
           <i className="size-2 rounded-full bg-brand" aria-hidden="true" />Revenue
         </span>
       </header>
 
       <div className="mt-5 h-[260px] w-full">
-        {series?.length ? <RevenueChart series={series} period={period} /> : <div className="grid h-full place-items-center">{feedback}</div>}
+        {isLoading ? (
+          <RevenueChartSkeleton gridLineCount={tickCount + 1} />
+        ) : series?.length ? (
+          <RevenueChart series={series} period={period} />
+        ) : (
+          <div className="grid h-full place-items-center">{feedback}</div>
+        )}
       </div>
     </article>
   );
@@ -75,8 +84,15 @@ function RevenueChart({ series, period }: { series: RevenuePoint[]; period: Dash
   const xTicks = Array.from({ length: xTickCount }, (_, index) => chartPoints[Math.round(index * (series.length - 1) / Math.max(1, xTickCount - 1))]);
 
   return (
-        <svg className="size-full overflow-visible" viewBox="0 0 800 250" preserveAspectRatio="none" role="img" aria-label={`Revenue trend for ${dashboardPeriods[period]}`}>
-          <title>Revenue trend for {dashboardPeriods[period]}</title>
+    <div className="relative size-full text-xs text-gray-500">
+      {yTicks.map(({ label, y }) => (
+        <span key={y} aria-hidden="true" className="absolute left-0 -translate-y-1/2 tabular-nums" style={{ top: `${y / chartHeight * 100}%` }}>
+          {label}
+        </span>
+      ))}
+      <div className="absolute inset-y-0 left-14 right-3">
+        <svg className="size-full overflow-visible" viewBox={`0 0 ${chartRight} ${chartHeight}`} preserveAspectRatio="none" role="img" aria-label={`Revenue trend for ${dashboardPeriods[period]}`}>
+          <title>{`Revenue trend for ${dashboardPeriods[period]}`}</title>
           <defs>
             <linearGradient id="dashboard-revenue-area" x1="0" x2="0" y1="0" y2="1">
               <stop offset="0%" stopColor="var(--brand)" stopOpacity=".18" />
@@ -84,18 +100,8 @@ function RevenueChart({ series, period }: { series: RevenuePoint[]; period: Dash
             </linearGradient>
           </defs>
 
-          {yTicks.map((tick) => (
-            <g key={tick.y}>
-              <text x="0" y={tick.y + 4} fill="#9ca3af" fontSize="11">{tick.label}</text>
-              <line
-                x1={chartLeft}
-                x2={chartRight}
-                y1={tick.y}
-                y2={tick.y}
-                stroke="#edf0f2"
-                strokeWidth="1"
-              />
-            </g>
+          {yTicks.map(({ y }) => (
+            <line key={y} x1={chartLeft} x2={chartRight} y1={y} y2={y} stroke="#edf0f2" strokeWidth="1" />
           ))}
 
           <path d={revenueAreaPath} fill="url(#dashboard-revenue-area)" />
@@ -111,9 +117,20 @@ function RevenueChart({ series, period }: { series: RevenuePoint[]; period: Dash
           <circle cx={latest.x} cy={latest.y} r="8" fill="var(--brand)" fillOpacity=".12" />
           <circle cx={latest.x} cy={latest.y} r="4" fill="var(--brand)" stroke="white" strokeWidth="2" />
           {chartPoints.map(({ start, amount, x, y }) => <circle key={start} cx={x} cy={y} r="10" fill="transparent">
-            <title>{formatRevenueBucket(start, period)} · {formatDashboardMoney(amount)}</title>
+            <title>{`${formatRevenueBucket(start, period)} · ${formatDashboardMoney(amount)}`}</title>
           </circle>)}
-          {xTicks.map(({ start, x }) => <text key={start} x={x} y="238" textAnchor="middle" fill="#9ca3af" fontSize="11">{formatRevenueBucket(start, period)}</text>)}
         </svg>
+        {xTicks.map(({ start, x }, index) => {
+          const edgeOrMiddle = index === 0 || index === xTicks.length - 1 || index === Math.round((xTicks.length - 1) / 2);
+          const position = x === chartLeft ? "" : x === chartRight ? "-translate-x-full" : "-translate-x-1/2";
+          return (
+            <span key={start} aria-hidden="true" className={`pointer-events-none absolute top-[90%] whitespace-nowrap ${position} ${edgeOrMiddle ? "" : "hidden sm:block"}`}
+              style={{ left: `${x / chartRight * 100}%` }}>
+              {formatRevenueBucket(start, period)}
+            </span>
+          );
+        })}
+      </div>
+    </div>
   );
 }

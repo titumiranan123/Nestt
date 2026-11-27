@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import Link from "next/link";
+import { showProductModal } from "@/components/shared/product-modal";
 
 export function handleTabKeys(event: KeyboardEvent<HTMLDivElement>) {
   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -198,20 +199,17 @@ export function Modal({
   useEffect(() => {
     const dialog = ref.current;
     const previous = document.activeElement as HTMLElement | null;
-    dialog?.showModal();
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    showProductModal(dialog);
     return () => {
       dialog?.close();
-      document.body.style.overflow = overflow;
-      previous?.focus();
+      previous?.focus({ preventScroll: true });
     };
   }, []);
   return (
     <dialog
       ref={ref}
       aria-labelledby={id}
-      className={`account-dialog ${wide ? "dialog-wide" : ""} ${drawer ? "dialog-drawer" : ""}`}
+      className={`account-dialog product-modal ${wide ? "dialog-wide" : ""} ${drawer ? "dialog-drawer" : ""}`}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -229,17 +227,17 @@ export function Modal({
         }
       }}
     >
-      <div className="dialog-heading">
-        <h2 id={id}>{title}</h2>
-        <button
-          className="account-icon-button"
-          onClick={onClose}
-          aria-label="Close dialog"
-        >
-          <Icon name="close" />
-        </button>
+      <div className="account-dialog-layout">
+        <div className="dialog-heading">
+          <h2 id={id}>{title}</h2>
+          <button type="button" className="account-icon-button" onClick={onClose} aria-label="Close dialog">
+            <Icon name="close" />
+          </button>
+        </div>
+        <div className="account-dialog-content product-modal-scroll" role="region" aria-labelledby={id} tabIndex={0}>
+          {children}
+        </div>
       </div>
-      {children}
     </dialog>
   );
 }

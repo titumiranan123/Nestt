@@ -59,6 +59,16 @@ export type ProductVariant = {
   specification: ProductSpecificationInput | null;
   variantOptions: ProductVariantOption[];
   media: ProductMedia[];
+  arAsset?: ProductArAssetInput | null;
+};
+
+export type ProductArAssetInput = {
+  modelUrl: string;
+  usdzUrl?: string | null;
+  dimensionsMm: [number, number, number];
+  dimensionsVerified?: boolean;
+  placement: "floor" | "wall";
+  isPublished: boolean;
 };
 
 export type ProductVariantOption = {
@@ -120,6 +130,12 @@ export type Product = {
 export type ProductCategory = { id: string; name: string; slug: string; parentId: string | null; isPublished?: boolean };
 export type ProductBrand = { id: string; name: string; slug: string; isPublished: boolean };
 
+export type ProductPairingInput = { pairedProductId: string; isActive: boolean };
+export type ProductPairing = ProductPairingInput & {
+  displayOrder: number;
+  pairedProduct: Pick<Product, "id" | "name" | "slug" | "status">;
+};
+
 export type ProductVariantInput = {
   name: string;
   slug?: string;
@@ -142,6 +158,7 @@ export type ProductVariantInput = {
   specification?: ProductSpecificationInput;
   variantOptions?: ProductVariantOption[];
   media?: ProductMedia[];
+  arAsset?: ProductArAssetInput | null;
 };
 
 export type ProductInput = {

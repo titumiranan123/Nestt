@@ -8,18 +8,113 @@ import {
 import { Readable } from 'node:stream';
 import { MediaUploadKind, Prisma } from '@prisma/client';
 import type { MediaUpload } from '@prisma/client';
+import {
+  paginationOffset,
+  paginationResult,
+} from '../../common/utils/pagination.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { validateImage } from '../../common/utils/upload-image.util.js';
 import type { MultipartFile } from '../../common/utils/upload-image.util.js';
+import { modelFilename, modelMediaTypes, validateModelUpload } from './model-upload.js';
+import type { ModelMultipartFile } from './model-upload.js';
 import { IMAGE_LIMIT, VIDEO_CHUNK_SIZE } from './uploads.schemas.js';
-import type { ImageUploadInput, VideoUploadInput } from './uploads.schemas.js';
+import type {
+  ImageUploadInput,
+  MediaListQuery,
+  VideoUploadInput,
+} from './uploads.schemas.js';
 
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const incompleteUploadTtl = 24 * 60 * 60 * 1000;
+const mediaPageSize = 12;
 
 @Injectable()
 export class UploadsService {
   constructor(private readonly db: PrismaService) {}
+
+  async list(ownerId: string, { kind, page }: MediaListQuery) {
+    const where = { ownerId, kind, completedAt: { not: null } };
+    const [uploads, total] = await this.db.$transaction([
+      this.db.mediaUpload.findMany({
+        where,
+        orderBy: [{ completedAt: 'desc' }, { id: 'desc' }],
+        skip: paginationOffset(page, mediaPageSize),
+        take: mediaPageSize,
+        select: { id: true, name: true, size: true },
+      }),
+      this.db.mediaUpload.count({ where }),
+    ]);
+
+    return paginationResult(
+      uploads.map((upload) => ({ ...upload, ...this.result(upload.id) })),
+      total,
+      page,
+      mediaPageSize,
+      { pageSizeKey: 'pageSize' },
+    );
+  }
+
+  async remove(ownerId: string, id: string) {
+    const where: Prisma.MediaUploadWhereInput = {
+      id,
+      ownerId,
+      kind: { in: [MediaUploadKind.IMAGE, MediaUploadKind.VIDEO] },
+      completedAt: { not: null },
+    };
+
+    await this.db.$transaction(async (tx) => {
+      const select = { id: true } as const;
+      const upload = await tx.mediaUpload.findFirst({
+        where,
+        select,
+      });
+      if (!upload) throw new NotFoundException('Media was not found.');
+
+      const { path } = this.result(upload.id);
+      const references = [
+        { endsWith: path },
+        { endsWith: `${path}/` },
+        { contains: `${path}?` },
+        { contains: `${path}#` },
+      ].map((filter) => ({ ...filter, mode: 'insensitive' as const }));
+      const uses = await Promise.all([
+        tx.collection.findFirst({
+          where: { OR: references.map((thumbnail) => ({ thumbnail })) },
+          select,
+        }),
+        tx.bundleCategory.findFirst({
+          where: { OR: references.map((imageUrl) => ({ imageUrl })) },
+          select,
+        }),
+        tx.bundleMedia.findFirst({
+          where: {
+            bundle: { deletedAt: null },
+            OR: references.map((url) => ({ url })),
+          },
+          select,
+        }),
+        tx.productMedia.findFirst({
+          where: {
+            variant: { deletedAt: null, product: { deletedAt: null } },
+            OR: references.flatMap((filter) => [
+              { url: filter },
+              { videoUrl: filter },
+              { videoThumbnailUrl: filter },
+            ]),
+          },
+          select,
+        }),
+      ]);
+      if (uses.some(Boolean)) {
+        throw new ConflictException(
+          'Remove this file from the product, collection, or bundle using it before deleting it.',
+        );
+      }
+
+      const { count } = await tx.mediaUpload.deleteMany({ where });
+      if (!count) throw new NotFoundException('Media was not found.');
+    });
+  }
 
   async uploadImage(
     ownerId: string,
@@ -72,6 +167,46 @@ export class UploadsService {
         );
     });
     return this.result(id);
+  }
+
+  async uploadModel(ownerId: string, id: string, incoming?: ModelMultipartFile) {
+    const { file, extension } = validateModelUpload(incoming);
+    const mimeType = modelMediaTypes[extension];
+    await this.db.$transaction(async (tx) => {
+      const { count } = await tx.mediaUpload.createMany({
+        data: {
+          id, ownerId, kind: MediaUploadKind.MODEL, mimeType,
+          name: file.originalname.slice(0, 255), size: file.size, completedAt: new Date(),
+        },
+        skipDuplicates: true,
+      });
+      if (count) {
+        await tx.mediaUploadChunk.create({ data: { uploadId: id, index: 0, bytes: file.buffer } });
+        return;
+      }
+
+      const existing = await tx.mediaUpload.findFirst({
+        where: { id, ownerId, kind: MediaUploadKind.MODEL, mimeType, size: file.size },
+        select: { chunks: { where: { index: 0 }, select: { bytes: true } } },
+      });
+      const bytes = existing?.chunks[0]?.bytes;
+      if (!bytes || !file.buffer.equals(bytes)) {
+        throw new ConflictException('The model upload conflicts with an existing upload.');
+      }
+    });
+    return { id, path: `/media/models/${id}.${extension}` };
+  }
+
+  async publishedModel(filename: string) {
+    const match = modelFilename.exec(filename);
+    if (!match) throw new NotFoundException('Model was not found.');
+    const id = match[1];
+    const extension = match[2].toLowerCase() as keyof typeof modelMediaTypes;
+    const upload = await this.db.mediaUpload.findFirst({
+      where: { id, kind: MediaUploadKind.MODEL, mimeType: modelMediaTypes[extension], completedAt: { not: null } },
+    });
+    if (!upload) throw new NotFoundException('Model was not found.');
+    return upload;
   }
 
   async startVideo(ownerId: string, input: VideoUploadInput) {

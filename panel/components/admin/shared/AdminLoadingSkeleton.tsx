@@ -10,6 +10,8 @@ function Block({ className = "" }: { className?: string }) {
   return <div aria-hidden="true" className={`${shimmer} ${className}`} />;
 }
 
+export { Block as AdminSkeletonBlock };
+
 export function AdminLoadingSkeleton({
   kind = "page",
   label = "Loading page data",

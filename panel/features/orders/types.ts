@@ -1,14 +1,27 @@
-export type OrderStatus = "PENDING" | "CONFIRMED" | "PROCESSING" | "SHIPPED" | "DELIVERED" | "CANCELLED";
+export type OrderStatus = "PENDING" | "CONFIRMED" | "PROCESSING" | "SHIPPED" | "DELIVERED" | "CANCELLED" | "RETURNED";
 export type PaymentStatus = "UNPAID" | "PENDING" | "PAID" | "FAILED" | "PARTIALLY_REFUNDED" | "REFUNDED";
 export type PaymentActionStatus = "PAID" | "FAILED";
 export type ReturnActionStatus = "APPROVED" | "REJECTED" | "RECEIVED";
 export type OrderSource = "ONLINE" | "PHONE" | "POS";
+export type RemarkType = "NOTE" | "CALL" | "CALL_ATTEMPT" | "CALL_SUCCESS" | "CALL_FAILED" | "SMS_SENT" | "CUSTOMER_MESSAGE" | "ADMIN_MESSAGE";
+export type CallStatus = "ANSWERED" | "NO_ANSWER" | "BUSY" | "SWITCHED_OFF" | "WRONG_NUMBER";
+export type RemarkInput = { note: string; isInternal: boolean; type?: RemarkType; callStatus?: CallStatus; calledAt?: string };
+export type StatusInput = { status: OrderStatus; note?: string; isPublic?: boolean; cancelReason?: string };
+export type CourierInput = { provider: string; trackingCode: string; status: string };
+export type OrderCourier = CourierInput & { assignedAt: string; updatedAt: string };
+export type OrderAddress = { name: string; phone: string; region: string; city: string; area: string; address: string; postalCode?: string | null };
+export type EditOrderInput = { version: number; shipping: OrderAddress; shippingThanaId: string | null; billing: OrderAddress | null; items?: Array<{ variantId: string; quantity: number }> };
+export type VendorOrderInput = { recipient: string; itemIds: string[]; message: string; includeInvoice: boolean; requestId: string };
 export type OrderRemark = {
   id: string;
   note: string | null;
   isInternal: boolean;
   createdAt: string;
   createdBy?: { name: string } | null;
+  createdByUser?: { name: string } | null;
+  type?: RemarkType;
+  callStatus?: CallStatus | null;
+  calledAt?: string | null;
 };
 export type OrderItem = {
   id: string;
@@ -39,6 +52,15 @@ export type OrderRecord = {
   shippingArea: string;
   shippingAddress: string;
   shippingPostalCode: string | null;
+  shippingThanaId: string | null;
+  billingSameAsShipping: boolean;
+  billingName: string | null;
+  billingPhone: string | null;
+  billingRegion: string | null;
+  billingCity: string | null;
+  billingArea: string | null;
+  billingAddress: string | null;
+  billingPostalCode: string | null;
   subTotal: string | number;
   shippingCharge: string | number;
   discountAmount: string | number;
@@ -48,6 +70,10 @@ export type OrderRecord = {
   orderSource: OrderSource;
   notes: string | null;
   createdAt: string;
+  updatedAt: string;
+  version: number;
+  cancelReason?: string | null;
+  metadata?: { courier?: OrderCourier; posPaidAmount?: string } | null;
   items: OrderItem[];
   payment?: { id: string; method: string; status: PaymentStatus; amount: string | number; currency: string; transactions?: Array<{ id: string; status: string; source: string; amount: string | number; metadata: unknown; createdAt: string }> } | null;
   statusHistories?: Array<{ id: string; status: OrderStatus; note: string | null; createdAt: string; isPublic: boolean; source: string }>;
@@ -61,12 +87,12 @@ export type OrderPage = {
   pageSize: number;
   summary: { total: number; pending: number; processing: number; paymentPending: number; paidRevenue: string | number };
 };
-export type OrderFilters = { page: number; pageSize: number; status?: OrderStatus; paymentStatus?: PaymentStatus; search?: string };
+export type OrderFilters = { page: number; pageSize: number; status?: OrderStatus; paymentStatus?: PaymentStatus; search?: string; orderSource?: OrderSource };
 export type AdminOrderInput = {
   items: Array<{ variantId: string; quantity: number }>;
   customerName: string;
   phone: string;
-  emergencyContactPhone?: string | null;
+  emergencyContactPhone: string;
   email?: string | null;
   fulfillmentType: "DELIVERY" | "PICKUP";
   shippingThanaId?: string | null;
@@ -76,6 +102,25 @@ export type AdminOrderInput = {
   paymentStatus: "UNPAID" | "PENDING" | "PAID";
   paymentReference?: string | null;
   discountAmount: number;
+  couponCode?: string;
+  paidAmount?: number;
+  expectedTotal?: number;
+  requestId?: string;
   source: "POS" | "PHONE";
   notes?: string | null;
+};
+export type AdminOrderQuoteInput = Pick<AdminOrderInput, "items" | "discountAmount" | "shippingThanaId" | "couponCode"> & { phone?: string };
+export type AdminOrderQuote = { subTotal: string; discountAmount: string; couponDiscount: string; shippingCharge: string; totalAmount: string };
+export type OfflineOrderFilters = Omit<OrderFilters, "orderSource">;
+export type OfflineOrderInput = Omit<AdminOrderInput, "source" | "emergencyContactPhone"> & {
+  emergencyContactPhone: string;
+};
+export type PosProduct = {
+  variantId: string;
+  name: string;
+  sku: string;
+  barcode: string | null;
+  category: string;
+  unitPrice: number;
+  stock: number;
 };

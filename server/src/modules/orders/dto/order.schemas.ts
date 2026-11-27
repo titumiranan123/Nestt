@@ -1,3 +1,4 @@
+import { CallStatus, OrderStatus, RemarkType } from '@prisma/client';
 import { z } from 'zod';
 
 const shippingAddressSchema = z.object({
@@ -95,15 +96,10 @@ export type PublicStorefrontCheckout = z.infer<typeof publicStorefrontCheckoutSc
 export type SubmitPublicCheckout = z.infer<typeof submitPublicCheckoutSchema>;
 
 export const createAdminOrderSchema = z.object({
-  items: z.array(z.object({ variantId: z.uuid(), quantity: z.number().int().min(1).max(99) }))
-    .min(1)
-    .max(50)
-    .refine((items) => new Set(items.map(({ variantId }) => variantId)).size === items.length, {
-      message: 'Each variant may only appear once; combine quantities.',
-    }),
+  items: checkoutItemsSchema,
   customerName: z.string().trim().min(1).max(100),
   phone: z.string().trim().min(7).max(20),
-  emergencyContactPhone: z.string().trim().min(7).max(20).optional().nullable(),
+  emergencyContactPhone: z.string().trim().min(7).max(20),
   email: z.email().trim().max(255).optional().nullable(),
   fulfillmentType: z.enum(['DELIVERY', 'PICKUP']).default('DELIVERY'),
   shippingThanaId: z.uuid().optional().nullable(),
@@ -113,6 +109,10 @@ export const createAdminOrderSchema = z.object({
   paymentStatus: z.enum(['UNPAID', 'PENDING', 'PAID']).default('PAID'),
   paymentReference: z.string().trim().max(255).optional().nullable(),
   discountAmount: z.coerce.number().min(0).max(10000000).default(0),
+  couponCode: z.string().trim().min(1).max(64).optional(),
+  paidAmount: z.number().min(0).max(9999999999.99).optional(),
+  expectedTotal: z.number().min(0).max(9999999999.99).optional(),
+  requestId: z.uuid().optional(),
   source: z.enum(['POS', 'PHONE']).default('POS'),
   notes: z.string().trim().max(2000).optional().nullable(),
 }).superRefine((value, context) => {
@@ -124,22 +124,83 @@ export const createAdminOrderSchema = z.object({
   }
 });
 
+const posPhoneSchema = z.string().trim().regex(/^\d{11}$/, 'Enter a valid 11-digit phone number.');
+export const createOfflineOrderSchema = createAdminOrderSchema.safeExtend({
+  source: z.literal('POS').default('POS'),
+  phone: posPhoneSchema,
+  emergencyContactPhone: posPhoneSchema,
+}).refine(({ phone, emergencyContactPhone }) => phone !== emergencyContactPhone, {
+  path: ['emergencyContactPhone'],
+  message: 'Emergency number must be different from customer phone.',
+});
+export type CreateOfflineOrder = z.infer<typeof createOfflineOrderSchema>;
+
+export const offlineProductSearchSchema = z.object({
+  search: z.string().trim().min(2).max(100),
+});
+
+export const quoteAdminOrderSchema = z.object({
+  items: checkoutItemsSchema,
+  phone: z.string().trim().max(20).optional(),
+  shippingThanaId: z.uuid().optional().nullable(),
+  discountAmount: z.number().min(0).max(10000000).default(0),
+  couponCode: z.string().trim().min(1).max(64).optional(),
+});
+export type QuoteAdminOrder = z.infer<typeof quoteAdminOrderSchema>;
+
 export const listOrdersSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
-  status: z.enum(['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED']).optional(),
+  status: z.enum(OrderStatus).optional(),
   paymentStatus: z.enum(['UNPAID', 'PENDING', 'PAID', 'FAILED', 'PARTIALLY_REFUNDED', 'REFUNDED']).optional(),
   search: z.string().trim().max(100).optional(),
+  orderSource: z.enum(['ONLINE', 'PHONE', 'POS']).optional(),
 });
+
+export const exportOrdersSchema = listOrdersSchema.omit({ page: true, pageSize: true }).extend({
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+}).refine(({ from, to }) => !from || !to || from <= to, {
+  path: ['to'],
+  message: 'End date must be on or after the start date.',
+});
+export type ExportOrders = z.infer<typeof exportOrdersSchema>;
+
+const adminAddressSchema = shippingAddressSchema.omit({ thanaId: true });
+export const editAdminOrderSchema = z.object({
+  version: z.number().int().positive(),
+  shipping: adminAddressSchema,
+  shippingThanaId: z.uuid().nullable(),
+  billing: adminAddressSchema.nullable(),
+  items: checkoutItemsSchema.optional(),
+});
+export type EditAdminOrder = z.infer<typeof editAdminOrderSchema>;
+
+export const orderCourierSchema = z.object({
+  provider: z.string().trim().min(1).max(100),
+  trackingCode: z.string().trim().max(120),
+  status: z.string().trim().max(100),
+});
+export type OrderCourier = z.infer<typeof orderCourierSchema>;
+
+export const vendorOrderSchema = z.object({
+  recipient: z.email().trim().max(255),
+  itemIds: z.array(z.uuid()).min(1).max(50),
+  message: z.string().trim().max(3000),
+  includeInvoice: z.boolean().default(false),
+  requestId: z.uuid(),
+});
+export type VendorOrder = z.infer<typeof vendorOrderSchema>;
 
 export const cancelOrderSchema = z.object({
   reason: z.string().trim().min(1).max(500).optional(),
 });
 
 export const updateOrderStatusSchema = z.object({
-  status: z.enum(['CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED']),
+  status: z.enum(OrderStatus).exclude(['PENDING']),
   note: z.string().trim().max(1000).optional(),
   isPublic: z.boolean().default(true),
+  cancelReason: z.string().trim().min(1).max(500).optional(),
 });
 
 export const updatePaymentStatusSchema = z.object({
@@ -150,6 +211,16 @@ export const updatePaymentStatusSchema = z.object({
 export const createOrderRemarkSchema = z.object({
   note: z.string().trim().min(1).max(1000),
   isInternal: z.boolean().default(true),
+  type: z.enum(RemarkType).optional(),
+  callStatus: z.enum(CallStatus).optional(),
+  calledAt: z.iso.datetime().transform((value) => new Date(value)).optional(),
+}).refine(({ type, callStatus, calledAt }) => {
+  const isCall = type === RemarkType.CALL || type === RemarkType.CALL_ATTEMPT ||
+    type === RemarkType.CALL_SUCCESS || type === RemarkType.CALL_FAILED;
+  return isCall ? !!callStatus && !!calledAt : !callStatus && !calledAt;
+}, {
+  path: ['callStatus'],
+  message: 'Call remarks require an outcome and a date.',
 });
 
 export const requestReturnSchema = z.object({

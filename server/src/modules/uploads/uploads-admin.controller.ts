@@ -1,6 +1,8 @@
 import {
   Body,
   Controller,
+  Delete,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
@@ -8,6 +10,7 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
   Req,
   UploadedFile,
   UseGuards,
@@ -26,18 +29,44 @@ import type { MultipartFile } from '../../common/utils/upload-image.util.js';
 import {
   IMAGE_LIMIT,
   imageUploadSchema,
+  mediaListSchema,
   VIDEO_CHUNK_SIZE,
   videoUploadSchema,
 } from './uploads.schemas.js';
-import type { ImageUploadInput, VideoUploadInput } from './uploads.schemas.js';
+import type {
+  ImageUploadInput,
+  MediaListQuery,
+  VideoUploadInput,
+} from './uploads.schemas.js';
 import { UploadsService } from './uploads.service.js';
+import { InvalidatePublicCache } from '../../common/api-policy/public-cache.js';
 
 @Controller('admin/media')
+@InvalidatePublicCache('catalog')
 @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
 @Roles(RoleEnum.SUPER_ADMIN, RoleEnum.ADMIN, RoleEnum.MANAGER, RoleEnum.SUPPORT)
 @RequirePermissions('website:create')
 export class UploadsAdminController {
   constructor(private readonly uploads: UploadsService) {}
+
+  @Get()
+  @RequirePermissions('website:read')
+  list(
+    @Req() request: AuthRequest,
+    @Query(new ZodValidationPipe(mediaListSchema)) query: MediaListQuery,
+  ) {
+    return this.uploads.list(request.authUserId, query);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermissions('website:delete')
+  async remove(
+    @Req() request: AuthRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    await this.uploads.remove(request.authUserId, id);
+  }
 
   @Post('images')
   @UseInterceptors(

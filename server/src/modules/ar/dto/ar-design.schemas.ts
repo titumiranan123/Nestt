@@ -20,6 +20,7 @@ export const roomDesignSchema = z.strictObject({
 export const saveARDesignSchema = z.strictObject({
   title: z.string().trim().min(1).max(120).default('My room design'),
   room: roomDesignSchema,
+  shareEnabled: z.boolean().default(false),
 });
 
 export const updateARDesignSchema = z.strictObject({

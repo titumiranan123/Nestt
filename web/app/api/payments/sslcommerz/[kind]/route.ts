@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { forwardClientIp, proxyHeaders } from "@/lib/backend-context";
 
 const kinds = new Set(["success", "failed", "cancelled", "ipn"]);
 const outcomes = new Set(["success", "failed", "cancelled", "pending"]);
@@ -41,9 +42,10 @@ async function callback(request: NextRequest, { params }: RouteContext<"/api/pay
     );
     const query = new URLSearchParams({ order, state });
     const response = await fetch(`${backend}/payments/sslcommerz/${kind}?${query}`, {
-      method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" },
+      method: "POST", body: JSON.stringify(body), headers: forwardClientIp(request.headers, new Headers({ "Content-Type": "application/json" })),
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
     });
+    if (response.status === 429 && kind === "ipn") return new NextResponse(null, { status: 429, headers: proxyHeaders(response, headers) });
     if (response.status === 400 || response.status === 404) return new NextResponse(null, { status: response.status, headers });
     if (!response.ok) throw new Error("Payment validation unavailable");
     const result = await response.json() as { id: string; outcome: string };

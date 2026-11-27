@@ -4,12 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { siteFont } from "@/lib/fonts";
+import { homePageFont, siteFont } from "@/lib/fonts";
 import type { CatalogProduct } from "@/lib/catalog";
 import { ArIcon } from "@/components/shared/ArIcon";
 import {
   HomePageBagIcon,
   HomePageChevronDownIcon,
+  HomePageDesignIcon,
   HomePageMenuIcon,
   HomePageSearchIcon,
   HomePageUserIcon,
@@ -29,12 +30,31 @@ export function Navbar() {
 
 function RoutedNavbar() {
   const pathname = usePathname();
-  return <NavbarContent key={pathname} overHero={pathname === "/"} />;
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  const catalogPage = pathname === "/products" || pathname.startsWith("/products/") || pathname === "/product-details";
+  const accountPage = pathname === "/account" || pathname.startsWith("/account/");
+  const authPage = /^\/(?:login|register|signup|forgot-password|reset-password|verify-email|verify-phone)(?:\/|$)/.test(pathname);
+  const checkoutOrArPage = /^\/(?:checkout|ar|room-planner)(?:\/|$)/.test(pathname);
+  return <NavbarContent key={pathname} overHero={pathname === "/"} productListing={hydrated && catalogPage} showroomPage={pathname === "/showrooms"} useStorefrontFont={accountPage || authPage || checkoutOrArPage} />;
 }
 
-function NavbarContent({ overHero = false }: { overHero?: boolean }) {
+function NavbarContent({ overHero = false, productListing = false, showroomPage = false, useStorefrontFont = false }: {
+  overHero?: boolean;
+  productListing?: boolean;
+  showroomPage?: boolean;
+  useStorefrontFont?: boolean;
+}) {
   const { openCart, count } = useCart();
+  const designNav = overHero || productListing;
+  const artworkTone = productListing ? "brightness-0" : "";
   const iconHover = overHero ? "hover:bg-white/10" : "hover:bg-[#f6f5f2]";
+  const showroomIconClass = "size-[42px] rounded-md";
+  const headerTone = overHero
+    ? "absolute bg-transparent text-white"
+    : showroomPage
+      ? "sticky border-b border-[#ece4da] bg-[#fffcf8] text-[#241c16]"
+      : `sticky border-b bg-white text-[#252522] ${productListing ? "border-[#e5e5ea]" : "border-[#e9e7e2]"}`;
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -42,8 +62,13 @@ function NavbarContent({ overHero = false }: { overHero?: boolean }) {
   const [searchProducts, setSearchProducts] = useState<CatalogProduct[]>();
   const [searchError, setSearchError] = useState(false);
   const root = useRef<HTMLElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeItem = navigationItems.find((item) => item.id === activeMenu);
+  const desktopItems = showroomPage
+    ? navigationItems.filter(({ id }) => id !== "popular" && id !== "more")
+    : navigationItems;
   const matches = (searchProducts ?? []).filter((product) =>
     `${product.name} ${product.category?.name ?? ""}`
       .toLowerCase()
@@ -109,7 +134,7 @@ function NavbarContent({ overHero = false }: { overHero?: boolean }) {
   return (
     <header
       ref={root}
-      className={`${siteFont.className} inset-x-0 top-0 z-50 border-b ${overHero ? "absolute border-white/10 bg-transparent text-white" : "sticky border-[#e9e7e2] bg-white text-[#252522]"}`}
+      className={`inset-x-0 top-0 z-50 ${designNav || showroomPage || useStorefrontFont ? `${homePageFont.className} [font-variation-settings:'opsz'_14]` : siteFont.className} ${headerTone}`}
       onPointerEnter={cancelClose}
       onPointerLeave={(event) => {
         if (event.pointerType === "mouse")
@@ -128,22 +153,28 @@ function NavbarContent({ overHero = false }: { overHero?: boolean }) {
               : null;
           closeNavigation();
           if (restoreId) document.getElementById(restoreId)?.focus();
+          else if (showroomPage && searchOpen) searchButton.current?.focus();
         }
       }}
     >
-      <div className="relative z-10 mx-auto flex h-16 max-w-[1600px] items-center px-5 lg:px-8">
+      <div className={`relative z-10 mx-auto flex items-center ${showroomPage
+        ? "h-[74px] w-[calc(100%_-_32px)] max-w-[1456px] min-[701px]:w-[calc(100%_-_64px)] xl:w-[calc(100%_-_144px)]"
+        : `px-5 ${designNav ? `${productListing ? "h-[75px]" : "h-[76px]"} max-w-[1440px]` : "h-16 max-w-[1600px] lg:px-8"}`}`}>
         <Link
           href={overHero ? "/#home" : "/"}
           aria-label="Nestt home"
           onClick={closeNavigation}
-          className="shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f15a22]"
+          className={`relative block shrink-0 cursor-pointer overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f15a22] ${showroomPage ? "h-[31px] w-[115px]" : "h-9 w-[136px]"}`}
         >
-          <Image src="/assets/figma-home/hero-logo.png" alt="" width={136} height={36} preload
-            className="h-9 w-[136px] object-cover" />
+          <Image src="/assets/figma-home/hero-logo.png" alt="" width={171} height={171} preload
+            className={showroomPage ? "absolute -left-[14px] top-1/2 size-[144px] max-w-none -translate-y-1/2" : designNav ? "absolute left-[-12.52%] top-[-186.36%] h-[472.87%] w-[125.15%] max-w-none" : "h-9 w-[136px] object-cover"} />
         </Link>
 
         <div
-          className="relative ml-[31px] mr-auto hidden shrink-0 sm:block"
+          id={showroomPage ? "storefront-search" : undefined}
+          className={showroomPage
+            ? `absolute right-0 top-full z-20 ${searchOpen ? "block" : "hidden"}`
+            : "relative ml-[31px] mr-auto hidden shrink-0 sm:block"}
         >
           <form
             role="search"
@@ -152,12 +183,13 @@ function NavbarContent({ overHero = false }: { overHero?: boolean }) {
               setSearchOpen(true);
               setActiveMenu(null);
             }}
-            className={`flex h-9 w-[138px] items-center border min-[1500px]:w-[180px] ${overHero ? "border-white/10 bg-black/10 focus-within:border-white/40" : "border-[#e9e7e2] bg-[#f8f7f5] focus-within:border-[#aaa69f]"}`}
+            className={`flex items-center border ${showroomPage
+              ? "h-12 w-[min(350px,calc(100vw_-_32px))] rounded-t-lg border-[#e9dfd2] bg-white focus-within:border-[#9e3519]"
+              : `w-[138px] ${designNav ? "h-[46px] gap-2.5 px-2.5" : "h-9 border-[#e9e7e2] bg-[#f8f7f5] focus-within:border-[#aaa69f] min-[1500px]:w-[180px]"} ${overHero ? "border-white/10 focus-within:border-white/40" : productListing ? "border-[#e5e5ea] focus-within:border-[#aaa69f]" : ""}`}`}
           >
-            <HomePageSearchIcon
-              className={`ml-3 size-[18px] shrink-0 ${overHero ? "text-white/65" : "text-[#85817a]"}`}
-            />
+            {designNav ? <span className="grid size-6 shrink-0 place-items-center"><HomePageDesignIcon name="search" className={productListing ? "opacity-65 brightness-0" : ""} /></span> : <HomePageSearchIcon className="ml-3 size-[18px] shrink-0 text-[#85817a]" />}
             <input
+              ref={searchInput}
               type="search"
               aria-label="Search furniture"
               placeholder="Search"
@@ -174,18 +206,21 @@ function NavbarContent({ overHero = false }: { overHero?: boolean }) {
               onKeyDown={(event) => {
                 if (event.key === "Escape") setSearchOpen(false);
               }}
-              className={`min-w-0 flex-1 bg-transparent px-2 text-[13px] leading-6 outline-none ${overHero ? "placeholder:text-white/60" : "placeholder:text-[#8d8982]"}`}
+              className={`min-w-0 flex-1 bg-transparent leading-6 outline-none ${designNav ? "text-base font-medium" : "px-2 text-[13px]"} ${overHero ? "placeholder:text-white/60" : "placeholder:text-[#8d8982]"}`}
             />
           </form>
           {searchOpen && (
-            <div className="absolute left-0 top-[calc(100%+18px)] w-[min(350px,80vw)] border border-[#e9e7e2] bg-white p-4 text-[#252522] shadow-xl">
+            <div className={`absolute left-0 border border-[#e9e7e2] bg-white p-4 text-[#252522] shadow-xl ${showroomPage ? "top-full w-full rounded-b-lg" : "top-[calc(100%+18px)] w-[min(350px,80vw)]"}`}>
               <div className="mb-3 flex items-center justify-between gap-4">
                 <p className="text-xs text-[#85817a]">
                   {query ? `Results for “${query}”` : "Furniture suggestions"}
                 </p>
                 <button
                   type="button"
-                  onClick={() => setSearchOpen(false)}
+                  onClick={() => {
+                    setSearchOpen(false);
+                    if (showroomPage) searchButton.current?.focus();
+                  }}
                   aria-label="Close search results"
                   className="flex size-8 cursor-pointer items-center justify-center text-xl hover:bg-[#f6f5f2]"
                 >
@@ -221,9 +256,26 @@ function NavbarContent({ overHero = false }: { overHero?: boolean }) {
 
         <nav
           aria-label="Main navigation"
-          className="mx-auto hidden h-full items-center gap-5 xl:flex min-[1400px]:gap-7"
+          className={`hidden h-full items-center ${showroomPage ? "absolute left-1/2 -translate-x-1/2 gap-9 xl:flex" : designNav ? "absolute left-1/2 -translate-x-1/2 min-[1340px]:flex" : "mx-auto gap-5 xl:flex min-[1400px]:gap-7"}`}
         >
-          {navigationItems.map((item) => (
+          {desktopItems.map((item) => showroomPage || item.id === "showrooms" ? (
+            <Link
+              key={item.id}
+              id={`navigation-${item.id}`}
+              href={item.href}
+              onClick={closeNavigation}
+              onPointerEnter={(event) => {
+                if (!showroomPage && event.pointerType === "mouse") openMenu(item.id);
+              }}
+              aria-current={showroomPage && item.id === "showrooms" ? "page" : undefined}
+              className={`relative inline-flex h-full items-center whitespace-nowrap font-medium focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#f15a22] ${showroomPage
+                ? "text-[15px] font-[550] text-[#473b31] hover:text-[#9e3519] aria-[current=page]:border-b-2 aria-[current=page]:border-[#9e3519] aria-[current=page]:font-[750] aria-[current=page]:text-[#9e3519]"
+                : `${designNav ? "px-4 pb-[5px] text-base leading-6" : "gap-1.5 text-sm"} hover:text-[#f15a22] ${activeMenu === item.id ? "text-[#f15a22]" : ""}`}`}
+            >
+              {item.label}
+              {!showroomPage && !designNav && <HomePageChevronDownIcon className="size-3" />}
+            </Link>
+          ) : (
             <button
               key={item.id}
               id={`navigation-${item.id}`}
@@ -247,23 +299,42 @@ function NavbarContent({ overHero = false }: { overHero?: boolean }) {
                   );
                 }
               }}
-              className={`relative inline-flex h-full cursor-pointer items-center gap-1.5 whitespace-nowrap text-sm font-medium transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[#f15a22] after:transition-transform hover:text-[#f15a22] focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#f15a22] ${activeMenu === item.id ? "text-[#f15a22] after:scale-x-100" : "after:scale-x-0"}`}
+              className={`relative inline-flex h-full cursor-pointer items-center whitespace-nowrap font-medium transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-[#f15a22] after:transition-transform hover:text-[#f15a22] focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#f15a22] ${designNav ? "px-4 pb-[5px] text-base leading-6" : "gap-1.5 text-sm"} ${activeMenu === item.id ? "text-[#f15a22] after:scale-x-100" : "after:scale-x-0"}`}
             >
               {item.label}
-              <HomePageChevronDownIcon className={`size-3 transition-transform ${activeMenu === item.id ? "rotate-180" : ""}`} />
+              {designNav ? item.id === "more" && <span className="grid size-[14px] place-items-center"><HomePageDesignIcon name="chevron-down" className={`${artworkTone} ${activeMenu === item.id ? "rotate-180" : ""}`} /></span> : <HomePageChevronDownIcon className={`size-3 transition-transform ${activeMenu === item.id ? "rotate-180" : ""}`} />}
             </button>
           ))}
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
-          <Link
+        <div className={`ml-auto flex shrink-0 items-center ${showroomPage ? "gap-[5px]" : designNav ? "gap-0" : "gap-1.5 sm:gap-3"}`}>
+          {showroomPage && (
+            <button
+              ref={searchButton}
+              type="button"
+              aria-label="Search furniture"
+              aria-expanded={searchOpen}
+              aria-controls="storefront-search"
+              className={`grid place-items-center focus-visible:outline-2 focus-visible:outline-[#f15a22] ${showroomIconClass} ${iconHover}`}
+              onClick={() => {
+                closeNavigation();
+                if (!searchOpen) {
+                  setSearchOpen(true);
+                  requestAnimationFrame(() => searchInput.current?.focus());
+                }
+              }}
+            >
+              <HomePageSearchIcon className="size-[21px]" />
+            </button>
+          )}
+          {!showroomPage && <Link
             href="/ar"
             onClick={closeNavigation}
             aria-label="Explore augmented reality furniture"
-            className={`hidden size-9 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-[#f15a22] sm:flex ${iconHover}`}
+            className={`hidden cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-[#f15a22] sm:flex ${designNav ? "size-11" : "size-9"} ${iconHover}`}
           >
-            <ArIcon className="size-[22px]" />
-          </Link>
+            {designNav ? <HomePageDesignIcon name="ar-white" className={artworkTone} /> : <ArIcon className="size-[22px]" />}
+          </Link>}
           <button
             type="button"
             onClick={() => {
@@ -271,18 +342,18 @@ function NavbarContent({ overHero = false }: { overHero?: boolean }) {
               openCart();
             }}
             aria-label="Open shopping bag"
-            className={`relative flex size-9 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-[#f15a22] ${iconHover}`}
+            className={`relative flex cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-[#f15a22] ${showroomPage ? `order-2 ${showroomIconClass}` : designNav ? "size-11" : "size-9"} ${iconHover}`}
           >
-            <HomePageBagIcon className="size-[22px]" />
+            {showroomPage ? <HomePageDesignIcon name="cart" className="size-[18px] brightness-0" /> : designNav ? <HomePageDesignIcon name="cart" className={artworkTone} /> : <HomePageBagIcon className="size-[22px]" />}
             {count > 0 && <span className="absolute ml-6 mt-[-23px] flex size-[16px] items-center justify-center rounded-full bg-[#f15a22] text-[9px] font-semibold text-white">{count > 9 ? "9+" : count}</span>}
           </button>
           <Link
             href="/account"
             onClick={closeNavigation}
             aria-label="Open your account dashboard"
-            className={`flex size-9 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-[#f15a22] ${iconHover}`}
+            className={`flex cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-[#f15a22] ${showroomPage ? `order-1 ${showroomIconClass}` : designNav ? "h-11 w-[34px] pl-2.5" : "size-9"} ${iconHover}`}
           >
-            <HomePageUserIcon className="size-[22px]" />
+            {showroomPage ? <HomePageDesignIcon name="account" className="size-[18px] brightness-0" /> : designNav ? <HomePageDesignIcon name="account" className={artworkTone} /> : <HomePageUserIcon className="size-[22px]" />}
           </Link>
           <button
             id="mobile-menu-trigger"
@@ -296,7 +367,7 @@ function NavbarContent({ overHero = false }: { overHero?: boolean }) {
               setSearchOpen(false);
               setActiveMenu(null);
             }}
-            className={`flex size-10 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-[#f15a22] xl:hidden ${iconHover}`}
+            className={`flex size-10 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-[#f15a22] ${showroomPage ? "order-3 xl:hidden" : designNav ? "min-[1340px]:hidden" : "xl:hidden"} ${iconHover}`}
           >
             {mobileMenuOpen ? (
               <span className="text-3xl">×</span>

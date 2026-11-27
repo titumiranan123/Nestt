@@ -5,6 +5,17 @@ import { TokenService } from './token.service.js';
 import type { AppConfigService } from '../../../config/app.config.js';
 import type { AuthCrypto } from './auth-crypto.service.js';
 import type { AuthRepository } from '../auth.repository.js';
+import type { RedisAuthStore } from '../redis-auth-store.service.js';
+
+function sessionStore() {
+  return {
+    hitLimit: vi.fn(async () => 0),
+    createSession: vi.fn(async () => {}),
+    isAccessActive: vi.fn(async () => true),
+    rotateSession: vi.fn(async () => true),
+    revokeSession: vi.fn(async () => {}),
+  };
+}
 
 describe('TokenService', () => {
   it('separates access and refresh tokens and honors token-version invalidation', async () => {
@@ -22,8 +33,8 @@ describe('TokenService', () => {
     };
     const repo = {
       userById: vi.fn(async (): Promise<typeof user | null> => user),
-      createSession: vi.fn(async () => ({})),
     };
+    const redis = sessionStore();
     const config = {
       values: {
         JWT_ACCESS_SECRET: 'access-secret-with-at-least-32-characters',
@@ -36,6 +47,7 @@ describe('TokenService', () => {
       config as AppConfigService,
       crypto as unknown as AuthCrypto,
       repo as unknown as AuthRepository,
+      redis as unknown as RedisAuthStore,
     );
     const issued = await service.issue(user as never);
     expect(issued).toMatchObject({ tokenType: 'Bearer', expiresIn: 900 });
@@ -64,10 +76,8 @@ describe('TokenService', () => {
     };
     const repo = {
       userById: vi.fn(async (): Promise<typeof user | null> => user),
-      createSession: vi.fn(async () => ({})),
-      rotateSession: vi.fn(async () => user.id),
-      revokeSession: vi.fn(async () => ({ count: 1 })),
     };
+    const redis = sessionStore();
     const jwt = new JwtService();
     const service = new TokenService(
       jwt,
@@ -79,6 +89,7 @@ describe('TokenService', () => {
       } as AppConfigService,
       crypto as unknown as AuthCrypto,
       repo as unknown as AuthRepository,
+      redis as unknown as RedisAuthStore,
     );
     const initial = await service.issue(user as never);
 
@@ -86,15 +97,22 @@ describe('TokenService', () => {
       tokenType: 'Bearer',
       expiresIn: 900,
     });
-    expect(repo.rotateSession).toHaveBeenCalledWith(
+    expect(redis.rotateSession).toHaveBeenCalledWith(
       expect.any(String),
+      user.id,
       `hash:${initial.refreshToken}`,
       expect.any(String),
       expect.stringContaining('hash:'),
-      expect.any(Date),
+      expect.any(String),
+      user.authVersion,
+      900,
+      expect.any(Number),
     );
+    redis.hitLimit.mockResolvedValueOnce(14);
+    await expect(service.refresh(initial.refreshToken)).rejects.toMatchObject({ status: 429, retryAfter: 14 });
+    expect(redis.rotateSession).toHaveBeenCalledOnce();
     await expect(service.logout(initial.refreshToken)).resolves.toBeUndefined();
-    expect(repo.revokeSession).toHaveBeenCalledWith(
+    expect(redis.revokeSession).toHaveBeenCalledWith(
       expect.any(String),
       user.id,
     );
@@ -115,9 +133,9 @@ describe('TokenService', () => {
     };
     const repo = {
       userById: vi.fn(async (): Promise<typeof user | null> => user),
-      createSession: vi.fn(async () => ({})),
-      rotateSession: vi.fn(async () => null),
     };
+    const redis = sessionStore();
+    redis.rotateSession.mockResolvedValue(false);
     const jwt = new JwtService();
     const service = new TokenService(
       jwt,
@@ -129,6 +147,7 @@ describe('TokenService', () => {
       } as AppConfigService,
       crypto as unknown as AuthCrypto,
       repo as unknown as AuthRepository,
+      redis as unknown as RedisAuthStore,
     );
     const issued = await service.issue(user as never);
 

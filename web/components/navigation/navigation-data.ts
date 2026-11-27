@@ -19,7 +19,7 @@ export const navigationItems: NavigationItem[] = [
       ] },
       { title: "Discover more", links: [
         { label: "New arrivals", href: "/#fresh-arrivals", description: "The latest pieces for your home" },
-        { label: "Bestsellers", href: "/#recommended", description: "Loved in homes like yours" },
+        { label: "Popular picks", href: "/#recommended", description: "Shop bestselling and featured furniture" },
         { label: "Shop by room", href: "/#rooms", description: "Find pieces that work together" },
       ] },
     ],
@@ -44,10 +44,10 @@ export const navigationItems: NavigationItem[] = [
   {
     id: "popular", label: "Popular", href: "/#recommended",
     groups: [
-      { title: "Customer favourites", links: [ { label: "Bestselling furniture", href: "/#recommended" }, { label: "Favourite lounge chairs", href: "/#recommended" }, { label: "Dining essentials", href: "/#recommended" }, { label: "Bedroom favourites", href: "/#recommended" } ] },
+      { title: "Customer favourites", links: [ { label: "Popular furniture", href: "/#recommended" }, { label: "Favourite lounge chairs", href: "/#recommended" }, { label: "Dining essentials", href: "/#recommended" }, { label: "Bedroom favourites", href: "/#recommended" } ] },
       { title: "Why Nestt", links: [ { label: "Quality you can feel", href: "/#home", description: "Designed for daily life" }, { label: "Explore every detail", href: "/#inspiration", description: "Take a closer look before you buy" }, { label: "New favourites", href: "/#fresh-arrivals", description: "Meet our latest releases" } ] },
     ],
-    feature: { image: "/assets/hero/living-room-preview.webp", eyebrow: "Loved for a reason", title: "Your next favourite piece.", description: "Discover the collection our customers come back for.", cta: "Shop bestsellers", href: "/#recommended" },
+    feature: { image: "/assets/hero/living-room-preview.webp", eyebrow: "Loved for a reason", title: "Your next favourite piece.", description: "Discover the collection our customers come back for.", cta: "Shop popular picks", href: "/#recommended" },
   },
   {
     id: "offers", label: "Offers", href: "/#fresh-arrivals",
@@ -58,9 +58,9 @@ export const navigationItems: NavigationItem[] = [
     feature: { image: "/assets/banners/nestt-hardwood-promotion.png", eyebrow: "Crafted hardwood essentials", title: "Natural warmth. Considered value.", description: "Explore the current collections and offers.", cta: "Explore offers", href: "/#fresh-arrivals" },
   },
   {
-    id: "showrooms", label: "Showrooms", href: "/#showrooms",
+    id: "showrooms", label: "Showrooms", href: "/showrooms",
     groups: [
-      { title: "Step inside", links: [ { label: "Virtual showroom", href: "/#showrooms" }, { label: "Explore our rooms", href: "/#rooms" }, { label: "See furniture in your space", href: "/#inspiration" } ] },
+      { title: "Step inside", links: [ { label: "Find a showroom", href: "/showrooms" }, { label: "Virtual showroom", href: "/#showrooms" }, { label: "Explore our rooms", href: "/#rooms" }, { label: "See furniture in your space", href: "/#inspiration" } ] },
       { title: "Here to help", links: [ { label: "Talk to our team", href: "mailto:hello@nestt.home", description: "Advice for your next space" }, { label: "Find your style", href: "/#more", description: "Discover what feels like home" } ] },
     ],
     feature: { image: "/assets/hero/quality-living-room.webp", eyebrow: "The Nestt experience", title: "Your next space starts here.", description: "Take a look around, wherever you are.", cta: "Enter the showroom", href: "/#showrooms" },

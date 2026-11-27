@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { upsertARProductAssetSchema } from './ar-product-asset.schemas.js';
 
 const slugSchema = z.string().trim().min(1).max(255).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/i);
 const nullableText = (max: number) => z.string().trim().max(max).nullable().optional();
@@ -65,6 +66,7 @@ export const createProductVariantSchema = z.strictObject({
   specification: specificationSchema.optional(),
   variantOptions: z.array(variantOptionSchema).max(50).optional(),
   media: z.array(productMediaSchema).max(100).optional(),
+  arAsset: upsertARProductAssetSchema.nullish(),
 });
 
 export const updateProductVariantSchema = createProductVariantSchema.partial();

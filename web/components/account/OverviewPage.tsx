@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { ProductBadges } from "@/components/shared/ProductBadges";
 import { useAccount } from "./AccountProvider";
 import { Badge, Icon, PageHeading } from "./ui";
 import { DeliveryTimeline } from "./DeliveryTimeline";
@@ -15,7 +16,7 @@ import {
 export function OverviewPage() {
   const { state } = useAccount();
   const activeOrders = state.orders.filter(
-    (o) => !["DELIVERED", "CANCELLED"].includes(o.status),
+    (o) => !["DELIVERED", "CANCELLED", "RETURNED"].includes(o.status),
   );
   const next =
     activeOrders.find((o) => o.status === "SHIPPED") ?? activeOrders[0];
@@ -176,32 +177,33 @@ export function OverviewPage() {
         </Link>
       </div>
       {state.orders.length > 0 ? <div className="account-table-scroll">
-        <table className="account-table">
-          <thead>
-            <tr>
-              <th>Order no.</th>
-              <th>Order date</th>
-              <th>Items</th>
-              <th>Total</th>
-              <th>Status</th>
-              <th>
+        <table className="account-table" role="table" aria-label="Recent orders">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Order no.</th>
+              <th role="columnheader" scope="col">Order date</th>
+              <th role="columnheader" scope="col">Items</th>
+              <th role="columnheader" scope="col">Total</th>
+              <th role="columnheader" scope="col">Status</th>
+              <th role="columnheader" scope="col">
                 <span className="sr-only">View order</span>
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {state.orders.slice(0, 3).map((order) => (
-              <tr key={order.id}>
-                <td>#{order.code}</td>
-                <td>{dateLabel(order.date)}</td>
-                <td>{order.items[0]?.name ?? "—"}</td>
-                <td>{money(orderTotal(order))}</td>
-                <td>
+              <tr key={order.id} role="row">
+                <td role="cell"><span className="account-table-label" aria-hidden="true">Order no.</span>#{order.code}</td>
+                <td role="cell"><span className="account-table-label" aria-hidden="true">Order date</span>{dateLabel(order.date)}</td>
+                <td role="cell"><span className="account-table-label" aria-hidden="true">Items</span>{order.items[0]?.name ?? "—"}</td>
+                <td role="cell"><span className="account-table-label" aria-hidden="true">Total</span>{money(orderTotal(order))}</td>
+                <td role="cell">
+                  <span className="account-table-label" aria-hidden="true">Status</span>
                   <Badge tone={order.status.toLowerCase()}>
                     {statusLabel(order.status)}
                   </Badge>
                 </td>
-                <td>
+                <td role="cell">
                   <Link
                     className="text-link"
                     href={`/account/orders/${order.id}`}
@@ -226,6 +228,7 @@ export function OverviewPage() {
           <Link href="/account/wishlist" key={product.variantId}>
             <Image src={product.image} alt={product.name} width={320} height={200} unoptimized />
             <h3>{product.name}</h3>
+            <ProductBadges product={product} className="mb-1" />
             <p>{product.isPriceOnRequest ? "Price on request" : money(product.price)}</p>
           </Link>
         ))}

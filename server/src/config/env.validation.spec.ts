@@ -35,6 +35,7 @@ describe('validateEnvironment', () => {
     expect(config.NODE_ENV).toBe('development');
     expect(config.PORT).toBe(3000);
     expect(config.TRUST_PROXY_HOPS).toBe(0);
+    expect(config.RECOMMENDATIONS_SIBLING_FALLBACK_ENABLED).toBe(false);
     expect(config.SWAGGER_ENABLED).toBe(true);
   });
 
@@ -43,12 +44,14 @@ describe('validateEnvironment', () => {
       validEnv({
         PORT: '8080',
         TRUST_PROXY_HOPS: '2',
+          RECOMMENDATIONS_SIBLING_FALLBACK_ENABLED: 'true',
         SWAGGER_ENABLED: 'false',
       }),
     );
     expect(config).toMatchObject({
       PORT: 8080,
       TRUST_PROXY_HOPS: 2,
+      RECOMMENDATIONS_SIBLING_FALLBACK_ENABLED: true,
       SWAGGER_ENABLED: false,
     });
   });

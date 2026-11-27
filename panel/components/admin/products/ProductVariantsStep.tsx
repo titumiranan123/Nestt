@@ -1,13 +1,15 @@
 "use client";
 
 import { Check, Plus, Trash2 } from "lucide-react";
+import type { ProductModelFiles } from "@/features/products/api";
 import type { ProductVariantInput, StockStatus, VariantStatus } from "@/features/products/types";
 import type { Attribute } from "@/features/attributes/types";
 import { confirmAdminAction } from "@/lib/admin-swal";
 import { ProductSpecificationEditor } from "./ProductSpecificationEditor";
+import { ProductVariantModelUpload } from "./ProductVariantModelUpload";
 import { SelectField, TextAreaField, TextField, ToggleField } from "./ProductFormFields";
 
-export type VariantDraft = ProductVariantInput & { id?: string };
+export type VariantDraft = ProductVariantInput & { id?: string; modelFiles?: ProductModelFiles; arAssetChanged?: boolean };
 
 export function ProductVariantsStep({ variants, attributes, setVariants }: { variants: VariantDraft[]; attributes: Attribute[]; setVariants: (update: (current: VariantDraft[]) => VariantDraft[]) => void }) {
   const update = (index: number, patch: Partial<VariantDraft>) => setVariants((current) => current.map((variant, itemIndex) => itemIndex === index ? { ...variant, ...patch } : variant));
@@ -54,6 +56,7 @@ export function ProductVariantsStep({ variants, attributes, setVariants }: { var
           })}</div></div>}
           <div className="sm:col-span-2 xl:col-span-3"><TextAreaField label="Product image URLs" value={(variant.media ?? []).filter((media) => media.type === "product").map((media) => media.url).join("\n")} onChange={(next) => update(index, { media: next.split("\n").map((url) => url.trim()).filter(Boolean).map((url, mediaIndex) => ({ url, type: "product", alt: variant.name || null, isPrimary: mediaIndex === 0, displayOrder: mediaIndex })) })} placeholder={"https://…/product-front.jpg\nhttps://…/product-detail.jpg"} hint="One image URL per line. The first image is the primary image; file upload is not exposed by the current API." rows={3} /></div>
           <div className="sm:col-span-2 xl:col-span-3"><ProductSpecificationEditor value={variant.specification} onChange={(specification) => update(index, { specification })} title="Variant-specific specifications" /></div>
+          <div className="sm:col-span-2 xl:col-span-3"><ProductVariantModelUpload asset={variant.arAsset} files={variant.modelFiles} onChange={(arAsset, modelFiles) => update(index, { arAsset, modelFiles, arAssetChanged: true })} /></div>
         </div>
       </article>)}
       {!variants.length && <div className="rounded-xl border border-dashed border-gray-300 px-5 py-10 text-center"><p className="text-sm font-semibold text-gray-700">No variants yet</p><p className="mt-1 text-xs text-gray-500">Add at least one variant to set pricing and stock.</p><button type="button" onClick={add} className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg border border-brand/20 px-3 text-xs font-semibold text-brand hover:bg-brand-soft"><Plus size={14} /> Add first variant</button></div>}

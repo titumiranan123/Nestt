@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { accountApi, normalizedPhone } from "@/lib/account/api";
 import { authHref } from "@/lib/account/auth-navigation";
 import { Icon } from "./ui";
@@ -81,6 +81,7 @@ export function CustomerAuthForm({
   const [confirmation, setConfirmation] = useState("");
   const [code, setCode] = useState("");
   const [visible, setVisible] = useState(false);
+  const [confirmationVisible, setConfirmationVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -89,12 +90,15 @@ export function CustomerAuthForm({
   const pending = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const firstMode = useRef(initialMode);
+  const passwordFieldId = useId();
+  const confirmationFieldId = useId();
   const emailMode = mode === "email-login" || mode === "email-register" || mode === "email-verify";
   const asksForCode = mode === "verify" || mode === "phone-code" || mode === "reset" || mode === "email-verify";
   const newPassword = mode === "verify" || mode === "reset" || mode === "email-register";
   const asksForPassword = newPassword || mode === "login" || mode === "email-login" || mode === "email-verify";
   const loginHref = authHref("/login", returnTo);
   const copy = content[mode];
+  const passwordLabel = mode === "reset" ? "New password" : "Password";
 
   useEffect(() => {
     if (mode !== firstMode.current) heading.current?.focus();
@@ -122,6 +126,7 @@ export function CustomerAuthForm({
     setCode("");
     setNotice(message);
     setVisible(false);
+    setConfirmationVisible(false);
     setConfirmation("");
   }
 
@@ -271,31 +276,35 @@ export function CustomerAuthForm({
             </label>
           )}
           {asksForPassword && (
-            <label className="account-field">{mode === "reset" ? "New password" : "Password"}
+            <div className="account-field">
+              <label htmlFor={passwordFieldId}>{passwordLabel}</label>
               <span className="account-password-control">
-                <input name="password" type={visible ? "text" : "password"} autoComplete={newPassword ? "new-password" : "current-password"}
+                <input id={passwordFieldId} name="password" type={visible ? "text" : "password"} autoComplete={newPassword ? "new-password" : "current-password"}
                   minLength={newPassword ? 12 : undefined} maxLength={128} required value={password}
                   onChange={(event) => setPassword(event.target.value)} />
-                <button type="button" className="account-password-toggle" aria-label={visible ? "Hide password" : "Show password"}
+                <button type="button" className="account-password-toggle" aria-controls={passwordFieldId}
+                  aria-label={`${visible ? "Hide" : "Show"} ${passwordLabel.toLowerCase()}`}
                   aria-pressed={visible} onClick={() => setVisible((value) => !value)}>
                   <PasswordVisibilityIcon visible={visible} />
                 </button>
               </span>
               {newPassword && <small>Use at least 12 characters.</small>}
-            </label>
+            </div>
           )}
           {newPassword && (
-            <label className="account-field">Confirm password
+            <div className="account-field">
+              <label htmlFor={confirmationFieldId}>Confirm password</label>
               <span className="account-password-control">
-                <input name="password-confirmation" type={visible ? "text" : "password"} autoComplete="new-password"
+                <input id={confirmationFieldId} name="password-confirmation" type={confirmationVisible ? "text" : "password"} autoComplete="new-password"
                   minLength={12} maxLength={128} required value={confirmation}
                   onChange={(event) => setConfirmation(event.target.value)} />
-                <button type="button" className="account-password-toggle" aria-label={visible ? "Hide password" : "Show password"}
-                  aria-pressed={visible} onClick={() => setVisible((value) => !value)}>
-                  <PasswordVisibilityIcon visible={visible} />
+                <button type="button" className="account-password-toggle" aria-controls={confirmationFieldId}
+                  aria-label={confirmationVisible ? "Hide password confirmation" : "Show password confirmation"}
+                  aria-pressed={confirmationVisible} onClick={() => setConfirmationVisible((value) => !value)}>
+                  <PasswordVisibilityIcon visible={confirmationVisible} />
                 </button>
               </span>
-            </label>
+            </div>
           )}
           <button className="account-button primary full-width" type="submit" disabled={busy}>
             {busy ? "Please wait…" : copy.action}

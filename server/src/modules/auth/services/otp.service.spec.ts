@@ -1,8 +1,8 @@
-import { ChallengePurpose } from '@prisma/client';
+import { ChallengePurpose } from '../challenge-purpose.js';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { OtpService } from './otp.service.js';
-import type { AuthRepository } from '../auth.repository.js';
+import type { RedisAuthStore } from '../redis-auth-store.service.js';
 import type { AuthCrypto } from './auth-crypto.service.js';
 import type { MailService } from '../../../providers/mail/mail.service.js';
 import type { SmsService } from '../../../providers/sms/sms.service.js';
@@ -11,7 +11,7 @@ import type { AppConfigService } from '../../../config/app.config.js';
 describe('OtpService delivery handling', () => {
   function setup() {
     const repo = {
-      hitLimit: vi.fn(async () => true),
+      hitLimit: vi.fn(async () => 0),
       issueChallenge: vi.fn(async () => ({ id: 'challenge-id' })),
       deleteChallenge: vi.fn(async () => ({ count: 1 })),
     };
@@ -24,7 +24,7 @@ describe('OtpService delivery handling', () => {
     const sms = { sendVerificationCode: vi.fn(async () => {}) };
     const config = { values: { APP_BASE_URL: 'https://nestt.example' } };
     const service = new OtpService(
-      repo as unknown as AuthRepository,
+      repo as unknown as RedisAuthStore,
       crypto as unknown as AuthCrypto,
       mail as unknown as MailService,
       sms as unknown as SmsService,
@@ -37,20 +37,23 @@ describe('OtpService delivery handling', () => {
     const { service, crypto, repo } = setup();
     expect(service.hash(ChallengePurpose.VERIFY_EMAIL, 'user@example.com', '123456')).toBe('hashed-code');
     await service.enforceLimit('login', 'user@example.com', '127.0.0.1');
-    expect(repo.hitLimit).toHaveBeenNthCalledWith(1, 'target:hash:login:user@example.com', 5, 3600);
-    expect(repo.hitLimit).toHaveBeenNthCalledWith(2, 'ip:hash:login:ip:127.0.0.1', 40, 3600);
+    expect(repo.hitLimit).toHaveBeenNthCalledWith(1, 'ip:hash:login:ip:127.0.0.1', 40, 3600);
+    expect(repo.hitLimit).toHaveBeenNthCalledWith(2, 'target:hash:login:user@example.com', 5, 3600);
+    expect(repo.hitLimit).toHaveBeenNthCalledWith(3, 'recipient:hash:user@example.com', 10, 3600);
     await service.enforceLimit('verify', 'target', 'ip', true);
-    expect(repo.hitLimit).toHaveBeenNthCalledWith(3, 'target:hash:verify:target', 10, 600);
     expect(repo.hitLimit).toHaveBeenNthCalledWith(4, 'ip:hash:verify:ip:ip', 30, 3600);
-    expect(crypto.tokenHash).toHaveBeenCalledTimes(4);
+    expect(repo.hitLimit).toHaveBeenNthCalledWith(5, 'target:hash:verify:target', 10, 600);
+    expect(crypto.tokenHash).toHaveBeenCalledTimes(5);
   });
 
   it('rejects a request when either rate limit is exceeded', async () => {
     const { service, repo } = setup();
-    repo.hitLimit.mockResolvedValueOnce(false);
-    await expect(service.enforceLimit('login', 'target', 'ip')).rejects.toMatchObject({ status: 429 });
-    repo.hitLimit.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
-    await expect(service.enforceLimit('login', 'target', 'ip')).rejects.toMatchObject({ status: 429 });
+    repo.hitLimit.mockResolvedValueOnce(31);
+    await expect(service.enforceLimit('login', 'target', 'ip')).rejects.toMatchObject({ status: 429, retryAfter: 31 });
+    repo.hitLimit.mockResolvedValueOnce(0).mockResolvedValueOnce(12);
+    await expect(service.enforceLimit('login', 'target', 'ip')).rejects.toMatchObject({ status: 429, retryAfter: 12 });
+    repo.hitLimit.mockResolvedValueOnce(0).mockResolvedValueOnce(0).mockResolvedValueOnce(9);
+    await expect(service.enforceLimit('resend', 'target', 'ip')).rejects.toMatchObject({ status: 429, retryAfter: 9 });
   });
 
   it('sends SMS for both phone challenge purposes', async () => {
@@ -109,7 +112,7 @@ describe('OtpService delivery handling', () => {
       }),
     };
     const otp = new OtpService(
-      repo as unknown as AuthRepository,
+      repo as unknown as RedisAuthStore,
       crypto as unknown as AuthCrypto,
       {} as MailService,
       sms as unknown as SmsService,
@@ -119,14 +122,14 @@ describe('OtpService delivery handling', () => {
     await expect(
       otp.sendChallenge(ChallengePurpose.PHONE_LOGIN, '+8801712345678'),
     ).rejects.toThrow('provider outage');
-    expect(repo.deleteChallenge).toHaveBeenCalledWith('challenge-id');
+    expect(repo.deleteChallenge).toHaveBeenCalledWith(ChallengePurpose.PHONE_LOGIN, '+8801712345678', undefined, 'challenge-id');
   });
 
   it('removes email challenge after delivery fails and identifies public mail errors', async () => {
     const { service, repo, mail } = setup();
     mail.sendVerificationEmail.mockRejectedValueOnce(new Error('mail outage'));
     await expect(service.sendChallenge(ChallengePurpose.RESET_PASSWORD, 'user@example.com')).rejects.toThrow('mail outage');
-    expect(repo.deleteChallenge).toHaveBeenCalledWith('challenge-id');
+    expect(repo.deleteChallenge).toHaveBeenCalledWith(ChallengePurpose.RESET_PASSWORD, 'user@example.com', undefined, 'challenge-id');
     expect(service.isPublicMailFailure(new ServiceUnavailableException())).toBe(true);
     expect(service.isPublicMailFailure(new Error('other'))).toBe(false);
   });

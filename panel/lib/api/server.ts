@@ -4,9 +4,9 @@ import { getToken } from "next-auth/jwt";
 import { env, isSecureCookie } from "@/lib/env";
 import { ApiError, toApiError } from "@/lib/api/errors";
 import { isStaffRole } from "@/lib/rbac/roles";
+import { forwardApiContext } from "@/lib/backend-context";
 
-async function getServerToken(): Promise<string> {
-  const currentHeaders = await headers();
+async function getServerToken(currentHeaders: Headers): Promise<string> {
   const decoded = await getToken({
     req: { headers: new Headers(currentHeaders) },
     secret: env.AUTH_SECRET,
@@ -23,11 +23,14 @@ async function getServerToken(): Promise<string> {
 }
 
 export async function serverApi<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = await getServerToken();
+  const incoming = await headers();
+  const token = await getServerToken(incoming);
   const url = new URL(path.replace(/^\//, ""), `${env.BACKEND_API_URL}/`);
+  const outgoing = new Headers(init.headers);
+  outgoing.set("Authorization", `Bearer ${token}`);
   const response = await fetch(url, {
     ...init,
-    headers: { ...Object.fromEntries(new Headers(init.headers)), authorization: `Bearer ${token}` },
+    headers: await forwardApiContext(incoming, outgoing),
     cache: "no-store",
   });
   if (!response.ok) {

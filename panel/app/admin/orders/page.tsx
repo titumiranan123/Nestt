@@ -1,67 +1,150 @@
 "use client";
 
-import { useDeferredValue, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
-import { AdminLoadingSkeleton } from "@/components/admin/shared/AdminLoadingSkeleton";
+import { useDeferredValue, useState } from "react";
+import { OrderCommunication } from "@/components/admin/orders/OrderCommunication";
 import { OrderCreateDrawer } from "@/components/admin/orders/OrderCreateDrawer";
+import { OrderDialog } from "@/components/admin/orders/OrderDialog";
+import { OrderExportDialog } from "@/components/admin/orders/OrderExportDialog";
+import { OrderFulfillment } from "@/components/admin/orders/OrderFulfillment";
 import { OrderStatsGrid } from "@/components/admin/orders/OrderStatsGrid";
 import { OrdersFilters } from "@/components/admin/orders/OrdersFilters";
 import { OrdersHeader } from "@/components/admin/orders/OrdersHeader";
+import { OrderActionSkeleton } from "@/components/admin/orders/OrdersSkeleton";
 import { OrdersTable } from "@/components/admin/orders/OrdersTable";
+import { formatMoney, orderButton } from "@/components/admin/orders/orderUi";
 import { TablePagination } from "@/components/admin/shared/TablePagination";
 import { orderQueries } from "@/features/orders/hooks";
 import type { OrderStatus, PaymentStatus } from "@/features/orders/types";
 import { usePermission } from "@/hooks/use-permission";
 import { getErrorMessage } from "@/lib/api/errors";
 
-const pageSize = 20;
-const money = (amount: number) => new Intl.NumberFormat("en-BD", { style: "currency", currency: "BDT", maximumFractionDigits: 0 }).format(amount);
+type OrderView = { id: string; kind: "remark" | "fulfillment" };
 
 export default function OrdersPage() {
-  const router = useRouter();
   const canCreate = usePermission("orders:create");
+  const canExport = usePermission("orders:export");
+  const canDownload = usePermission("orders:download");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [payment, setPayment] = useState("");
   const [page, setPage] = useState(1);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [create, setCreate] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [view, setView] = useState<OrderView>();
   const searchTerm = useDeferredValue(search.trim());
-  const orders = useQuery(orderQueries.list({
-    page,
-    pageSize,
-    status: status ? status as OrderStatus : undefined,
-    paymentStatus: payment ? payment as PaymentStatus : undefined,
+  const filters = {
     search: searchTerm || undefined,
-  }));
-
-  const exportOrders = () => {
-    const header = ["Order ID", "Customer", "Phone", "Amount", "Status", "Payment", "Created at"];
-    const lines = (orders.data?.items ?? []).map((order) => [order.orderCode, order.shippingName, order.shippingPhone, String(order.totalAmount), order.status, order.paymentStatus, order.createdAt]);
-    const content = [header, ...lines].map((line) => line.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\r\n");
-    const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "nestt-orders.csv"; anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status: status ? (status as OrderStatus) : undefined,
+    paymentStatus: payment ? (payment as PaymentStatus) : undefined,
   };
-  const resetFilters = () => { setSearch(""); setStatus(""); setPayment(""); setPage(1); };
-  const stats: Array<[string, string, string]> = [
-    ["Total orders", String(orders.data?.summary.total ?? 0), "All catalog orders"],
-    ["Processing", String(orders.data?.summary.processing ?? 0), "Awaiting fulfillment"],
-    ["Payment pending", String(orders.data?.summary.paymentPending ?? 0), "Follow up required"],
-    ["Paid revenue", money(Number(orders.data?.summary.paidRevenue ?? 0)), "From paid orders"],
+  const orders = useQuery(orderQueries.list({ ...filters, page, pageSize: 20 }));
+  const summary = orders.data?.summary;
+  const stats: Array<[string, string]> = [
+    ["Total orders", summary?.total.toLocaleString("en-BD") ?? "—"],
+    ["Processing", summary?.processing.toLocaleString("en-BD") ?? "—"],
+    ["Payment pending", summary?.paymentPending.toLocaleString("en-BD") ?? "—"],
+    ["Paid revenue", summary ? formatMoney(summary.paidRevenue) : "—"],
   ];
 
-  if (orders.isPending) return <AdminLoadingSkeleton kind="page" label="Loading orders" />;
-  if (orders.isError) return <div className="space-y-5"><OrdersHeader onExport={exportOrders} onCreate={canCreate ? () => setCreateOpen(true) : undefined}/><section role="alert" className="rounded-xl border border-red-200 bg-white p-8 text-center"><h2 className="font-semibold text-gray-900">Could not load orders</h2><p className="mt-2 text-sm text-gray-600">{getErrorMessage(orders.error)}</p><button type="button" onClick={() => void orders.refetch()} className="mt-4 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white">Try again</button></section><OrderCreateDrawer open={createOpen} onClose={() => setCreateOpen(false)} onCreated={(order) => { setCreateOpen(false); router.push(`/admin/orders/${order.id}`); }}/></div>;
+  return (
+    <>
+      <OrdersHeader
+        onExport={canExport ? () => setExporting(true) : undefined}
+        onCreate={canCreate ? () => setCreate(true) : undefined}
+      />
+      <OrderStatsGrid stats={stats} isLoading={orders.isPending} />
+      <OrdersFilters
+        search={search}
+        status={status}
+        payment={payment}
+        onSearch={(value) => {
+          setSearch(value);
+          setPage(1);
+        }}
+        onStatus={(value) => {
+          setStatus(value);
+          setPage(1);
+        }}
+        onPayment={(value) => {
+          setPayment(value);
+          setPage(1);
+        }}
+      />
+      {orders.error ? (
+        <section role="alert" className="rounded-2xl border border-red-200 bg-white p-8 text-center">
+          <h2 className="text-lg font-semibold">Failed to load orders.</h2>
+          <p className="mt-2 text-sm text-gray-600">{getErrorMessage(orders.error)}</p>
+          <button type="button" className={`mt-3 ${orderButton}`} onClick={() => void orders.refetch()}>
+            Try again
+          </button>
+        </section>
+      ) : (
+        <OrdersTable
+          orders={orders.data?.items ?? []}
+          total={orders.data?.total ?? 0}
+          isLoading={orders.isPending}
+          canDownload={canDownload}
+          onRemark={(order) => setView({ id: order.id, kind: "remark" })}
+          onFulfillment={(order) => setView({ id: order.id, kind: "fulfillment" })}
+        >
+          {orders.data && (
+            <div className="[&_nav]:flex-wrap">
+              <TablePagination
+                total={orders.data.total}
+                page={orders.data.page}
+                pageSize={orders.data.pageSize}
+                pageCount={Math.max(1, Math.ceil(orders.data.total / orders.data.pageSize))}
+                itemLabel="orders"
+                onPage={setPage}
+              />
+            </div>
+          )}
+        </OrdersTable>
+      )}
+      {exporting && <OrderExportDialog filters={filters} onClose={() => setExporting(false)} />}
+      {view && (
+        <OrderActionDrawer key={`${view.kind}-${view.id}`} view={view} onClose={() => setView(undefined)} />
+      )}
+      {create && (
+        <OrderCreateDrawer
+          open
+          onClose={() => setCreate(false)}
+          onCreated={() => setCreate(false)}
+        />
+      )}
+    </>
+  );
+}
 
-  return <div className="animate-fade-up space-y-6">
-    <OrdersHeader onExport={exportOrders} onCreate={canCreate ? () => setCreateOpen(true) : undefined}/>
-    <OrderStatsGrid stats={stats}/>
-    <section className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-      <OrdersFilters search={search} status={status} payment={payment} onSearch={(value) => { setSearch(value); setPage(1); }} onStatus={(value) => { setStatus(value); setPage(1); }} onPayment={(value) => { setPayment(value); setPage(1); }} onReset={resetFilters}/>
-      {orders.isFetching && <p role="status" className="sr-only">Refreshing orders</p>}
-      <OrdersTable orders={orders.data.items}/>
-      <TablePagination total={orders.data.total} page={orders.data.page} pageSize={orders.data.pageSize} pageCount={Math.max(1, Math.ceil(orders.data.total / orders.data.pageSize))} itemLabel="orders" onPage={setPage}/>
-    </section>
-    <OrderCreateDrawer open={createOpen} onClose={() => setCreateOpen(false)} onCreated={(order) => { setCreateOpen(false); router.push(`/admin/orders/${order.id}`); }}/>
-  </div>;
+function OrderActionDrawer({ view, onClose }: { view: OrderView; onClose: () => void }) {
+  const query = useQuery(orderQueries.detail(view.id));
+  const canUpdate = usePermission("orders:update");
+  if (query.data)
+    return view.kind === "remark" ? (
+      <OrderCommunication order={query.data} canUpdate={canUpdate} onClose={onClose} />
+    ) : (
+      <OrderFulfillment order={query.data} canUpdate={canUpdate} onClose={onClose} />
+    );
+
+  return (
+    <OrderDialog
+      open
+      title={view.kind === "remark" ? "Order communication" : "Fulfillment control"}
+      onClose={onClose}
+    >
+      <div className="p-6 text-sm text-gray-600">
+        {query.error ? (
+          <>
+            <p role="alert">{getErrorMessage(query.error)}</p>
+            <button type="button" className={`mt-3 ${orderButton}`} onClick={() => void query.refetch()}>
+              Try again
+            </button>
+          </>
+        ) : (
+          <OrderActionSkeleton />
+        )}
+      </div>
+    </OrderDialog>
+  );
 }

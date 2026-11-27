@@ -1,6 +1,6 @@
 "use client";
 
-import { catalogImageUrl } from "@/lib/catalog";
+import { catalogImageUrl, type ProductBadgeFlags } from "@/lib/catalog";
 import type { Address, CustomerOrder, DeliveryDivision, OrderStatus, Product, Profile } from "./types";
 import { statusLabel } from "./data";
 
@@ -150,7 +150,7 @@ type WishlistRecord = {
   variant: {
     name: string; price: number | string; stockQty: number; stockStatus: string;
     media: { url: string }[];
-    product: { id: string; name: string; category: { name: string }; variants: { id: string }[]; isPriceOnRequest: boolean };
+    product: ProductBadgeFlags & { id: string; name: string; category: { name: string }; variants: { id: string }[]; isPriceOnRequest: boolean };
   };
 };
 
@@ -162,6 +162,8 @@ function wishlistFrom({ variantId, variant }: WishlistRecord): Product {
     stock: ["IN_STOCK", "LOW_STOCK"].includes(variant.stockStatus) ? variant.stockQty : 0,
     canAddToCart: !product.isPriceOnRequest,
     isPriceOnRequest: product.isPriceOnRequest,
+    isNewArrival: product.isNewArrival,
+    isBestSeller: product.isBestSeller,
   };
 }
 

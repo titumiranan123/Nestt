@@ -2,7 +2,12 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArAssetPage } from "@/components/ar/ArAssetPage";
-import { arAssets, getArAsset } from "@/lib/ar-assets";
+import { arAssets, catalogArAssets, getArAsset } from "@/lib/ar-assets";
+import { loadPublicArCatalog } from "@/lib/public-products";
+
+async function findAsset(slug: string) {
+  return getArAsset(slug) ?? catalogArAssets(await loadPublicArCatalog()).find((asset) => asset.slug === slug);
+}
 
 export function generateStaticParams() {
   return arAssets.map(({ slug }) => ({ slug }));
@@ -10,11 +15,11 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const asset = getArAsset(slug);
+  const asset = await findAsset(slug);
   if (!asset) return { title: "AR model not found | Nestt" };
   return {
     title: `${asset.name} in AR | Nestt`,
-    description: `${asset.description} Try the sample model in 3D or AR.`,
+    description: asset.description,
   };
 }
 
@@ -29,7 +34,7 @@ export default function ArAssetRoute({ params, searchParams }: { params: Promise
 async function ArAssetContent({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ from?: string }> }) {
   const { slug } = await params;
   const { from } = await searchParams;
-  const asset = getArAsset(slug);
+  const asset = await findAsset(slug);
   if (!asset) notFound();
   return <ArAssetPage asset={asset} fromProduct={from === "product-details"} />;
 }

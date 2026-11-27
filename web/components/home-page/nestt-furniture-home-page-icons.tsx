@@ -1,5 +1,9 @@
 type HomePageIconProps = { className?: string };
 
+export function HomePageDesignIcon({ name, className = "" }: HomePageIconProps & { name: string }) {
+  return <img aria-hidden="true" alt="" src={`/assets/figma-home/icons/${name}.svg`} className={`shrink-0 ${className}`} />;
+}
+
 export function HomePageArrowRightIcon({ className = "size-4" }: HomePageIconProps) {
   return <svg aria-hidden="true" className={className} fill="none" viewBox="0 0 20 20"><path d="M3 10h13M11 5l5 5-5 5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" /></svg>;
 }

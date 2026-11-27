@@ -1,127 +1,557 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Minus, Plus, Search, ShoppingBag, Trash2 } from "lucide-react";
-import AdminDrawer from "@/components/admin/AdminDrawer";
-import { productQueries } from "@/features/products/hooks";
-import type { Product, ProductVariant } from "@/features/products/types";
-import { useCreateOrder } from "@/features/orders/hooks";
+import { CreditCard, PackageSearch, Plus, ShoppingBag, Tag, Trash2, UserRound } from "lucide-react";
+import { useDeferredValue, useRef, useState } from "react";
 import { deliveryQueries } from "@/features/delivery/hooks";
-import type { OrderRecord } from "@/features/orders/types";
+import { ordersApi } from "@/features/orders/api";
+import { useCreateOrder } from "@/features/orders/hooks";
+import type { AdminOrderInput, OrderRecord } from "@/features/orders/types";
+import { productQueries } from "@/features/products/hooks";
 import { getErrorMessage } from "@/lib/api/errors";
-import { confirmAdminAction } from "@/lib/admin-swal";
+import { OrderDialog } from "./OrderDialog";
+import { formatMoney, orderButton, orderPrimary } from "./orderUi";
 
-const money = (value: number) => new Intl.NumberFormat("en-BD", { style: "currency", currency: "BDT", maximumFractionDigits: 0 }).format(value);
-const field = "h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:border-brand focus:ring-4 focus:ring-brand/10";
-const label = "mb-1.5 block text-xs font-semibold text-gray-700";
+const box = "min-w-0 rounded-xl border border-slate-200 bg-white";
+const title = "mb-4 flex items-center gap-2.5 text-base font-semibold text-slate-900";
+const orderLabel = "block space-y-1.5 text-sm font-medium text-slate-700";
+const orderField = "block w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-base font-normal text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-secondary focus:ring-2 focus:ring-secondary/15 disabled:opacity-50 sm:text-sm";
+const paymentMethods = {
+  CASH: "Cash received",
+  CASH_ON_DELIVERY: "Cash / COD",
+  BANK_TRANSFER: "Bank transfer",
+  SSL_COMMERZ: "SSLCommerz / Online",
+};
 
-export function OrderCreateDrawer({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (order: OrderRecord) => void }) {
-  const products = useQuery({ ...productQueries.list, enabled: open });
-  const areas = useQuery({ ...deliveryQueries.areas, enabled: open });
+export function OrderCreateDrawer({
+  open,
+  onClose,
+  onCreated,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onCreated: (order: OrderRecord) => void;
+}) {
+  return (
+    <OrderDialog
+      open={open}
+      title="Create order"
+      description="Add customer details, choose products, and review payment before submitting."
+      onClose={onClose}
+      width="max-w-[1440px]"
+    >
+      <div className="bg-slate-50/70 p-4 sm:p-5">
+        <OrderCreateForm onCreated={onCreated} />
+      </div>
+    </OrderDialog>
+  );
+}
+
+export function OrderCreateForm({ onCreated }: { onCreated: (order: OrderRecord) => void }) {
+  const products = useQuery(productQueries.list);
+  const areas = useQuery(deliveryQueries.areas);
   const create = useCreateOrder();
+  const request = useRef<{ signature: string; id: string } | null>(null);
   const [search, setSearch] = useState("");
-  const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({});
-  const [cart, setCart] = useState<Record<string, number>>({});
+  const [categoryId, setCategoryId] = useState("");
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
-  const [emergencyContactPhone, setEmergencyContactPhone] = useState("");
+  const [emergency, setEmergency] = useState("");
   const [email, setEmail] = useState("");
-  const [fulfillmentType, setFulfillmentType] = useState<"DELIVERY" | "PICKUP">("DELIVERY");
-  const [shippingThanaId, setShippingThanaId] = useState("");
-  const [shippingAddress, setShippingAddress] = useState("");
-  const [shippingPostalCode, setShippingPostalCode] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CASH_ON_DELIVERY" | "SSL_COMMERZ" | "BANK_TRANSFER">("CASH");
-  const [paymentStatus, setPaymentStatus] = useState<"UNPAID" | "PENDING" | "PAID">("PAID");
-  const [paymentReference, setPaymentReference] = useState("");
+  const [fulfillment, setFulfillment] = useState<"DELIVERY" | "PICKUP">("DELIVERY");
+  const [areaId, setAreaId] = useState("");
+  const [address, setAddress] = useState("");
+  const [postalCode, setPostalCode] = useState("");
+  const [coupon, setCoupon] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState("");
   const [discount, setDiscount] = useState("0");
+  const [paid, setPaid] = useState("0");
+  const [method, setMethod] = useState<AdminOrderInput["paymentMethod"]>("CASH_ON_DELIVERY");
+  const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
-
-  const productList = products.data ?? [];
-  const variantIndex = useMemo(() => new Map(productList.flatMap((product) => product.variants.map((variant) => [variant.id, { product, variant }] as const))), [productList]);
-  const visibleProducts = productList.filter((product) => product.status === "active" && product.name.toLowerCase().includes(search.trim().toLowerCase()) && product.variants.some((variant) => variant.status === "active" && variant.stockQty > 0));
-  const deliveryAreas = (areas.data ?? []).flatMap((division) => division.districts.flatMap((district) => district.thanas.filter((thana) => thana.isDeliverable).map((thana) => ({ ...thana, division: division.name, district: district.name }))));
-  const selectedArea = deliveryAreas.find((area) => area.id === shippingThanaId);
-  const cartItems = Object.entries(cart).map(([variantId, quantity]) => {
-    const item = variantIndex.get(variantId);
-    return item ? { ...item, quantity } : null;
-  }).filter((item): item is { product: Product; variant: ProductVariant; quantity: number } => Boolean(item));
-  const subtotal = cartItems.reduce((sum, item) => sum + Number(item.variant.price) * item.quantity, 0);
-  const discountAmount = Number(discount) || 0;
-  const itemClass = "rounded-xl border border-gray-200 bg-white p-3";
-
-  const addVariant = (variantId: string) => setCart((current) => ({ ...current, [variantId]: Math.min(99, (current[variantId] ?? 0) + 1) }));
-  const setQuantity = (variantId: string, quantity: number) => setCart((current) => {
-    const next = { ...current };
-    if (quantity <= 0) delete next[variantId];
-    else next[variantId] = quantity;
-    return next;
+  const searchTerm = useDeferredValue(search.trim().toLowerCase());
+  const quotePhone = useDeferredValue(phone);
+  const activeProducts = (products.data ?? []).filter((product) => product.status === "active");
+  const categories = Array.from(
+    new Map(activeProducts.filter((product) => product.category).map((product) => [product.categoryId, product.category!])).values(),
+  ).sort((a, b) => a.name.localeCompare(b.name));
+  const catalog = activeProducts
+    .flatMap((product) =>
+      product.variants
+        .filter((variant) => variant.status === "active")
+        .map((variant) => ({ variant, name: `${product.name} · ${variant.name}`, categoryId: product.categoryId })),
+    );
+  const visible = searchTerm || categoryId
+    ? catalog
+        .filter(
+          ({ variant, name, categoryId: productCategoryId }) =>
+            variant.stockQty > 0 &&
+            (!categoryId || productCategoryId === categoryId) &&
+            `${name} ${variant.sku}`.toLowerCase().includes(searchTerm),
+        )
+    : [];
+  const cart = catalog.flatMap(({ variant, name }) =>
+    quantities[variant.id] ? [{ variant, name, quantity: quantities[variant.id] }] : [],
+  );
+  const items = cart.map(({ variant, quantity }) => ({ variantId: variant.id, quantity }));
+  const deliveryAreas = (areas.data ?? []).flatMap((division) =>
+    division.districts.flatMap((district) =>
+      district.thanas
+        .filter((thana) => thana.isDeliverable)
+        .map((thana) => ({ ...thana, district: district.name, division: division.name })),
+    ),
+  );
+  const quoteInput = {
+    items,
+    phone: appliedCoupon ? quotePhone : undefined,
+    shippingThanaId: fulfillment === "DELIVERY" ? areaId || null : null,
+    couponCode: appliedCoupon || undefined,
+    discountAmount: Number(discount) || 0,
+  };
+  const quote = useQuery({
+    queryKey: ["admin", "orders", "pos-quote", quoteInput],
+    queryFn: ({ signal }) => ordersApi.quote(quoteInput, signal),
+    enabled: !!items.length && (fulfillment === "PICKUP" || !!areaId),
+    retry: false,
+    staleTime: 0,
+    meta: { silent: true },
   });
-  const removeItem = async (variant: ProductVariant) => {
-    if (!await confirmAdminAction(`Remove ${variant.name}?`, "This item will be removed from the draft order.")) return;
-    setQuantity(variant.id, 0);
-  };
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!cartItems.length || (fulfillmentType === "DELIVERY" && !selectedArea) || discountAmount > subtotal) return;
-    try {
-      const order = await create.mutateAsync({
-        items: cartItems.map(({ variant, quantity }) => ({ variantId: variant.id, quantity })),
-        customerName,
-        phone,
-        emergencyContactPhone: emergencyContactPhone.trim() || null,
-        email: email.trim() || null,
-        fulfillmentType,
-        shippingThanaId: fulfillmentType === "DELIVERY" ? shippingThanaId : null,
-        shippingAddress: fulfillmentType === "DELIVERY" ? shippingAddress : "Store pickup",
-        shippingPostalCode: shippingPostalCode.trim() || null,
-        paymentMethod,
-        paymentStatus,
-        paymentReference: paymentReference.trim() || null,
-        discountAmount,
-        source: "POS",
-        notes: notes.trim() || null,
-      });
-      onCreated(order);
-    } catch {
-      // Keep the drawer open so the operator can correct the fields and retry.
-    }
-  };
+  const total = Number(quote.data?.totalAmount ?? 0);
+  const paidAmount = Number(paid);
+  const invalidPaid = !Number.isFinite(paidAmount) || paidAmount < 0 || paidAmount > total;
+  const canSubmit =
+    !!quote.data &&
+    !quote.isFetching &&
+    !quote.error &&
+    !create.isPending &&
+    (!appliedCoupon || quotePhone === phone) &&
+    !invalidPaid &&
+    !!items.length;
 
-  return <AdminDrawer open={open} onClose={onClose} title="Create order" description="Add products to the cart, enter delivery and contact details, then save a POS order." widthClassName="max-w-6xl">
-    <form onSubmit={submit} className="flex h-full min-h-0 flex-col">
-      <div className="grid min-h-0 flex-1 xl:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
-        <section className="flex min-h-0 flex-col border-b border-gray-200 xl:border-b-0 xl:border-r">
-          <div className="border-b border-gray-100 p-4 sm:p-5"><label className={label} htmlFor="pos-search">Product catalog</label><div className="relative"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"/><input id="pos-search" className={`${field} pl-9`} placeholder="Search products" value={search} onChange={(event) => setSearch(event.target.value)}/></div></div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
-            {products.isPending ? <div role="status" className="space-y-3"><span className="sr-only">Loading products</span>{Array.from({ length: 5 }, (_, index) => <div key={index} className="h-20 animate-pulse rounded-xl bg-gray-100" />)}</div> : products.isError ? <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-700">Could not load products: {getErrorMessage(products.error)}</p> : !visibleProducts.length ? <p className="rounded-lg border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500">No active products with stock found.</p> : <div className="grid gap-3 sm:grid-cols-2">{visibleProducts.map((product) => {
-              const variants = product.variants.filter((variant) => variant.status === "active" && variant.stockQty > 0);
-              const variantId = selectedVariants[product.id] ?? variants[0].id;
-              const variant = variants.find((item) => item.id === variantId) ?? variants[0];
-              return <article key={product.id} className={itemClass}><strong className="block truncate text-sm font-semibold text-gray-900">{product.name}</strong><p className="mt-1 truncate text-xs text-gray-500">{variant.name} · {variant.sku}</p><div className="mt-3 flex items-center gap-2"><select aria-label={`Variant for ${product.name}`} className={`${field} min-w-0 flex-1`} value={variant.id} onChange={(event) => setSelectedVariants((current) => ({ ...current, [product.id]: event.target.value }))}>{variants.map((item) => <option value={item.id} key={item.id}>{item.name} · {money(Number(item.price))}</option>)}</select><button type="button" onClick={() => addVariant(variant.id)} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-bold text-white hover:bg-brand-dark"><Plus size={15}/>Add</button></div><small className="mt-2 block text-[10px] text-gray-400">{money(Number(variant.price))} · {variant.stockQty} in stock</small></article>;
-            })}</div>}
-          </div>
+  function quantity(id: string, value: number) {
+    const max = Math.min(99, catalog.find(({ variant }) => variant.id === id)?.variant.stockQty ?? 0);
+    setQuantities((current) => ({ ...current, [id]: Math.min(max, Math.max(0, value)) }));
+  }
+
+  return (
+    <form
+      className="grid min-w-0 grid-cols-1 items-start gap-4 font-normal text-slate-700 lg:grid-cols-2 xl:grid-cols-[minmax(320px,1.1fr)_minmax(320px,1fr)_minmax(320px,1.1fr)]"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!canSubmit) return;
+        const input: AdminOrderInput = {
+          ...quoteInput,
+          customerName: customerName.trim(),
+          phone: phone.trim(),
+          emergencyContactPhone: emergency.trim(),
+          email: email.trim() || null,
+          fulfillmentType: fulfillment,
+          shippingAddress: fulfillment === "DELIVERY" ? address.trim() : null,
+          shippingPostalCode: fulfillment === "DELIVERY" ? postalCode.trim() || null : null,
+          paymentMethod: method,
+          paymentStatus: method === "SSL_COMMERZ" ? "PENDING" : "UNPAID",
+          paymentReference: reference.trim() || null,
+          paidAmount,
+          expectedTotal: total,
+          source: "POS",
+          notes: notes.trim() || null,
+        };
+        const signature = JSON.stringify(input);
+        if (request.current?.signature !== signature) request.current = { signature, id: crypto.randomUUID() };
+        create.mutate({ ...input, requestId: request.current.id }, { onSuccess: onCreated });
+      }}
+    >
+      <div className="min-w-0 space-y-4">
+        <section className={`${box} space-y-4 p-5`}>
+          <h2 className={title}>
+            <UserRound size={18} className="text-[#ff625c]" />
+            Customer Information
+          </h2>
+          <label className={orderLabel}>
+            Mobile number <span aria-hidden="true" className="text-secondary">*</span>
+            <input
+              className={orderField}
+              type="tel"
+              minLength={7}
+              maxLength={20}
+              required
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              placeholder="Customer mobile number"
+            />
+          </label>
+          <label className={orderLabel}>
+            Emergency mobile number <span aria-hidden="true" className="text-secondary">*</span>
+            <input
+              className={orderField}
+              type="tel"
+              minLength={7}
+              maxLength={20}
+              required
+              value={emergency}
+              onChange={(event) => setEmergency(event.target.value)}
+              placeholder="Alternate number"
+            />
+          </label>
+          <label className={orderLabel}>
+            Customer name <span aria-hidden="true" className="text-secondary">*</span>
+            <input
+              className={orderField}
+              required
+              maxLength={100}
+              value={customerName}
+              onChange={(event) => setCustomerName(event.target.value)}
+              placeholder="Name"
+            />
+          </label>
+          <label className={orderLabel}>
+            Email
+            <input
+              className={orderField}
+              type="email"
+              maxLength={255}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="Optional email"
+            />
+          </label>
+          <label className={orderLabel}>
+            Fulfillment
+            <select
+              className={orderField}
+              aria-label="Fulfillment"
+              value={fulfillment}
+              onChange={(event) => setFulfillment(event.target.value as typeof fulfillment)}
+            >
+              <option value="PICKUP">Store pickup</option>
+              <option value="DELIVERY">Delivery</option>
+            </select>
+          </label>
+          {fulfillment === "DELIVERY" && (
+            <>
+              <label className={orderLabel}>
+                Address <span aria-hidden="true" className="text-secondary">*</span>
+                <textarea
+                  className={orderField}
+                  required
+                  maxLength={500}
+                  rows={2}
+                  value={address}
+                  onChange={(event) => setAddress(event.target.value)}
+                />
+              </label>
+              <label className={orderLabel}>
+                Area / Thana <span aria-hidden="true" className="text-secondary">*</span>
+                <select
+                  className={orderField}
+                  required
+                  value={areaId}
+                  onChange={(event) => setAreaId(event.target.value)}
+                >
+                  <option value="">{areas.isPending ? "Loading areas…" : "Select delivery area"}</option>
+                  {deliveryAreas.map((area) => (
+                    <option key={area.id} value={area.id}>
+                      {area.name}, {area.district}, {area.division}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={orderLabel}>
+                Postal code
+                <input
+                  className={orderField}
+                  maxLength={20}
+                  value={postalCode}
+                  onChange={(event) => setPostalCode(event.target.value)}
+                />
+              </label>
+              {areas.error && (
+                <p role="alert" className="text-sm text-red-700">
+                  {getErrorMessage(areas.error)}
+                </p>
+              )}
+            </>
+          )}
         </section>
-
-        <div className="min-h-0 overflow-y-auto p-4 sm:p-5">
-          <section aria-label="Order cart"><div className="flex items-center gap-2 text-sm font-bold text-gray-900"><ShoppingBag size={17} className="text-brand"/>Cart <span className="text-xs font-medium text-gray-400">({cartItems.reduce((sum, item) => sum + item.quantity, 0)} items)</span></div>
-            <div className="mt-3 space-y-2">{cartItems.length ? cartItems.map(({ product, variant, quantity }) => <div key={variant.id} className="flex items-center gap-3 rounded-lg border border-gray-100 p-3"><div className="min-w-0 flex-1"><strong className="block truncate text-xs font-semibold text-gray-800">{product.name}</strong><small className="text-[10px] text-gray-500">{variant.name} · {money(Number(variant.price))}</small></div><div className="flex items-center gap-1"><button type="button" aria-label={`Decrease ${product.name}`} onClick={() => setQuantity(variant.id, quantity - 1)} className="grid size-7 place-items-center rounded border border-gray-200"><Minus size={12}/></button><span className="w-6 text-center text-xs font-bold">{quantity}</span><button type="button" aria-label={`Increase ${product.name}`} onClick={() => setQuantity(variant.id, Math.min(variant.stockQty, quantity + 1))} disabled={quantity >= variant.stockQty} className="grid size-7 place-items-center rounded border border-gray-200 disabled:opacity-40"><Plus size={12}/></button><button type="button" aria-label={`Remove ${product.name}`} onClick={() => void removeItem(variant)} className="ml-1 grid size-7 place-items-center rounded text-red-600 hover:bg-red-50"><Trash2 size={13}/></button></div><strong className="w-20 text-right text-xs">{money(Number(variant.price) * quantity)}</strong></div>) : <p className="rounded-lg border border-dashed border-gray-300 px-4 py-6 text-center text-xs text-gray-500">Add a product to begin this order.</p>}</div>
-          </section>
-
-          <section className="mt-5 space-y-3 border-t border-gray-100 pt-4"><h3 className="text-sm font-bold text-gray-900">Customer and fulfillment</h3>
-            <div className="grid gap-3 sm:grid-cols-2"><label><span className={label}>Customer name *</span><input required maxLength={100} className={field} value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="Customer name"/></label><label><span className={label}>Phone number *</span><input required type="tel" maxLength={20} className={field} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+8801…"/></label><label><span className={label}>Emergency contact number</span><input type="tel" maxLength={20} className={field} value={emergencyContactPhone} onChange={(event) => setEmergencyContactPhone(event.target.value)} placeholder="Optional alternate number"/></label><label><span className={label}>Email (optional)</span><input type="email" maxLength={255} className={field} value={email} onChange={(event) => setEmail(event.target.value)} placeholder="customer@example.com"/></label></div>
-            <label className="block"><span className={label}>Fulfillment</span><select className={field} value={fulfillmentType} onChange={(event) => setFulfillmentType(event.target.value as typeof fulfillmentType)}><option value="DELIVERY">Delivery</option><option value="PICKUP">Store pickup</option></select></label>
-            {fulfillmentType === "DELIVERY" && <><label className="block"><span className={label}>Delivery area *</span><select required className={field} value={shippingThanaId} onChange={(event) => setShippingThanaId(event.target.value)}><option value="">Select a delivery area</option>{deliveryAreas.map((area) => <option key={area.id} value={area.id}>{area.name}, {area.district}, {area.division}</option>)}</select>{areas.isLoading && <small className="mt-1 block text-gray-400">Loading delivery areas…</small>}{areas.isError && <small role="alert" className="mt-1 block text-red-600">Could not load delivery areas: {getErrorMessage(areas.error)}</small>}{!areas.isLoading && !areas.isError && deliveryAreas.length === 0 && <small className="mt-1 block text-amber-700">No delivery areas are configured. Choose store pickup or add an area in delivery settings.</small>}</label>
-            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_120px]"><label><span className={label}>Delivery address *</span><input required maxLength={500} className={field} value={shippingAddress} onChange={(event) => setShippingAddress(event.target.value)} placeholder="House, road, area"/></label><label><span className={label}>Postal code</span><input maxLength={20} className={field} value={shippingPostalCode} onChange={(event) => setShippingPostalCode(event.target.value)} placeholder="Optional"/></label></div></>}
-          </section>
-
-          <section className="mt-5 space-y-3 border-t border-gray-100 pt-4"><h3 className="text-sm font-bold text-gray-900">Payment and notes</h3><div className="grid gap-3 sm:grid-cols-2"><label><span className={label}>Payment method</span><select className={field} value={paymentMethod} onChange={(event) => { const value = event.target.value as typeof paymentMethod; setPaymentMethod(value); setPaymentStatus(value === "CASH" ? "PAID" : value === "SSL_COMMERZ" ? "PENDING" : "UNPAID"); }}><option value="CASH">Cash received</option><option value="CASH_ON_DELIVERY">Cash on delivery</option><option value="BANK_TRANSFER">Bank transfer</option><option value="SSL_COMMERZ">SSLCommerz</option></select></label><label><span className={label}>Payment status</span><select className={field} value={paymentStatus} onChange={(event) => setPaymentStatus(event.target.value as typeof paymentStatus)}><option value="PAID">Paid</option><option value="UNPAID">Unpaid</option><option value="PENDING">Pending</option></select></label></div><div className="grid gap-3 sm:grid-cols-2"><label><span className={label}>Discount (৳)</span><input type="number" min="0" step="0.01" max={subtotal} className={field} value={discount} onChange={(event) => setDiscount(event.target.value)}/></label><label><span className={label}>Payment reference</span><input maxLength={255} className={field} value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} placeholder="Optional transaction ID"/></label></div><label className="block"><span className={label}>Order note</span><textarea maxLength={2000} rows={2} className="w-full rounded-lg border border-gray-200 p-3 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/10" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Optional note for the order"/></label></section>
-          <section className="mt-5 space-y-2 rounded-xl bg-gray-50 p-4 text-sm"><div className="flex justify-between text-gray-600"><span>Items subtotal</span><span>{money(subtotal)}</span></div><div className="flex justify-between text-gray-600"><span>{fulfillmentType === "PICKUP" ? "Fulfillment" : "Delivery"}</span><span>{fulfillmentType === "PICKUP" ? "Store pickup · Free" : selectedArea?.shippingFee ? money(Number(selectedArea.shippingFee)) : "Calculated on save"}</span></div><div className="flex justify-between text-gray-600"><span>Discount</span><span>−{money(discountAmount)}</span></div><div className="flex justify-between border-t border-gray-200 pt-3 font-bold text-gray-950"><span>Total before final delivery adjustment</span><span>{money(Math.max(0, subtotal - discountAmount + Number(fulfillmentType === "DELIVERY" ? selectedArea?.shippingFee ?? 0 : 0)))}</span></div></section>
-          {create.isError && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">Order could not be created: {getErrorMessage(create.error)}</p>}
-          {discountAmount > subtotal && <p role="alert" className="mt-3 text-xs text-red-600">Discount cannot exceed item subtotal.</p>}
-        </div>
+        <section className={`${box} p-5`}>
+          <h2 className={title}>
+            <Tag size={18} className="text-[#ff625c]" />
+            Coupon
+          </h2>
+          <label>
+            <span className="sr-only">Coupon code</span>
+            <input
+              className={orderField}
+              maxLength={64}
+              placeholder="Enter code (e.g. SAVE10)"
+              value={coupon}
+              onChange={(event) => setCoupon(event.target.value)}
+            />
+          </label>
+          {appliedCoupon ? (
+            <button
+              type="button"
+              className={`mt-2 ${orderButton}`}
+              onClick={() => {
+                setAppliedCoupon("");
+                setCoupon("");
+              }}
+            >
+              Remove {appliedCoupon}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`mt-2 ${orderButton}`}
+              disabled={!coupon.trim() || !items.length}
+              onClick={() => setAppliedCoupon(coupon.trim())}
+            >
+              Apply coupon
+            </button>
+          )}
+        </section>
       </div>
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 bg-white px-4 py-4 sm:px-6"><p className="text-xs text-gray-500">Stock is reserved when the order is saved.</p><div className="flex gap-2"><button type="button" onClick={onClose} className="h-10 rounded-lg border border-gray-200 px-4 text-sm font-semibold text-gray-700">Cancel</button><button type="submit" disabled={create.isPending || !cartItems.length || (fulfillmentType === "DELIVERY" && !shippingThanaId) || discountAmount > subtotal || products.isError || areas.isError} className="h-10 rounded-lg bg-accent px-4 text-sm font-bold text-white disabled:opacity-50">{create.isPending ? "Saving order…" : `Create order · ${money(subtotal - discountAmount + (fulfillmentType === "PICKUP" ? 0 : Number(selectedArea?.shippingFee ?? 0)))}`}</button></div></footer>
+
+      <section className={`${box} p-5`}>
+        <h2 className={title}>
+          <PackageSearch size={18} className="text-[#ff625c]" />
+          Search products
+        </h2>
+        <label className={`${orderLabel} mb-3`}>
+          Category
+          <select className={orderField} value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
+            <option value="">All categories</option>
+            {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+          </select>
+        </label>
+        <label className={orderLabel}>
+          <span className="sr-only">Search products</span>
+          <input
+            className={orderField}
+            type="search"
+            placeholder="Search products by name or SKU"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </label>
+        {products.error && (
+          <p role="alert" className="mt-3 text-sm text-red-700">
+            {getErrorMessage(products.error)}
+          </p>
+        )}
+        {(searchTerm || categoryId) && !visible.length && (
+          <p className="mt-3 text-sm text-gray-500">
+            {products.isPending ? "Loading products…" : "No products with stock found."}
+          </p>
+        )}
+        {visible.length > 0 && (
+          <ul className="mt-3 grid max-h-80 grid-cols-1 gap-2 overflow-auto">
+            {visible.map(({ variant, name }) => (
+              <li key={variant.id}>
+                <button
+                  className={`${orderButton} h-full w-full justify-between text-left !font-medium`}
+                  type="button"
+                  disabled={
+                    (quantities[variant.id] ?? 0) >= Math.min(99, variant.stockQty) ||
+                    (!quantities[variant.id] && cart.length >= 50)
+                  }
+                  onClick={() => quantity(variant.id, (quantities[variant.id] || 0) + 1)}
+                >
+                  <span className="min-w-0 wrap-anywhere">
+                    {name}
+                    <small className="mt-1 block text-xs font-normal text-slate-500">
+                      {formatMoney(variant.price)} · {variant.stockQty} in stock
+                    </small>
+                  </span>
+                  <Plus size={16} className="shrink-0" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="mt-5 border-t border-slate-100 pt-4">
+          <h2 className={title}>
+            <ShoppingBag size={18} className="text-[#ff625c]" />
+            Order items
+          </h2>
+          {!cart.length && (
+            <p className="rounded-xl border border-dashed border-[#f2ddd8] p-5 text-center text-sm text-slate-500">
+              Search and add products to start the order.
+            </p>
+          )}
+          <ul className="space-y-2">
+            {cart.map(({ variant, name, quantity: count }) => (
+              <li
+                key={variant.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3"
+              >
+                <div className="min-w-0 flex-1 text-sm font-medium wrap-anywhere">
+                  {name}
+                  <p className="mt-1 text-xs font-normal text-slate-500">
+                    {variant.sku} · {formatMoney(variant.price)}
+                  </p>
+                </div>
+                <label>
+                  <span className="sr-only">Quantity for {name}</span>
+                  <input
+                    className={`${orderField} w-18`}
+                    type="number"
+                    min={1}
+                    max={Math.min(99, variant.stockQty)}
+                    value={count}
+                    onChange={(event) => {
+                      if (event.target.value) quantity(variant.id, Number(event.target.value));
+                    }}
+                  />
+                </label>
+                <strong className="text-sm font-semibold">{formatMoney(Number(variant.price) * count)}</strong>
+                <button
+                  type="button"
+                  aria-label={`Remove ${name}`}
+                  className={`${orderButton} px-2 text-red-700`}
+                  onClick={() => quantity(variant.id, 0)}
+                >
+                  <Trash2 size={15} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className={`${box} lg:col-span-2 xl:col-span-1 xl:sticky xl:top-4`}>
+        <header className="border-b border-slate-100 px-5 py-4">
+          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#ff625c]">
+            <CreditCard size={18} />
+            Checkout
+          </p>
+          <h2 className="mt-1 text-xl font-semibold text-slate-950">Payment summary</h2>
+          <p className="mt-1 text-sm text-slate-500">Review totals and collect payment.</p>
+        </header>
+        <div className="space-y-4 p-5">
+          <div className="space-y-3 border-b border-slate-100 pb-4 text-sm">
+            <p className="flex justify-between gap-2">
+              <span>Subtotal</span>
+              <strong className="font-medium text-slate-900">
+                {formatMoney(
+                  quote.data?.subTotal ??
+                    cart.reduce((sum, item) => sum + Number(item.variant.price) * item.quantity, 0),
+                )}
+              </strong>
+            </p>
+            {Number(quote.data?.couponDiscount) > 0 && (
+              <p className="flex justify-between gap-2 text-emerald-700">
+                <span>Coupon discount</span>
+                <strong className="font-medium">−{formatMoney(quote.data?.couponDiscount)}</strong>
+              </p>
+            )}
+            {fulfillment === "DELIVERY" && (
+              <p className="flex justify-between gap-2">
+                <span>Delivery</span>
+                <strong className="font-medium text-slate-900">{quote.data ? formatMoney(quote.data.shippingCharge) : "—"}</strong>
+              </p>
+            )}
+            <label className="flex items-center justify-between gap-2">
+              <span>Manual discount</span>
+              <input
+                className={`${orderField} w-24 text-right`}
+                type="number"
+                min={0}
+                step="0.01"
+                value={discount}
+                onChange={(event) => setDiscount(event.target.value)}
+              />
+            </label>
+          </div>
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <span className="text-sm font-medium uppercase text-slate-600">Total</span>
+            <strong className="text-2xl font-semibold">{quote.data ? formatMoney(total) : "—"}</strong>
+          </div>
+          <label className={orderLabel}>
+            Paid amount
+            <input
+              className={`${orderField} text-right`}
+              type="number"
+              min={0}
+              step="0.01"
+              max={quote.data ? total : undefined}
+              value={paid}
+              onChange={(event) => setPaid(event.target.value)}
+            />
+          </label>
+          <label className={orderLabel}>
+            Payment method
+            <select
+              className={orderField}
+              aria-label="Payment method"
+              value={method}
+              onChange={(event) => setMethod(event.target.value as typeof method)}
+            >
+              {Object.entries(paymentMethods).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={orderLabel}>
+            Payment reference
+            <input
+              className={orderField}
+              maxLength={255}
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+            />
+          </label>
+          <label className={orderLabel}>
+            Order note
+            <textarea
+              className={orderField}
+              maxLength={2000}
+              rows={2}
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+            />
+          </label>
+          <div className="border-t border-slate-100 pt-4">
+            <p className="text-xs font-medium uppercase text-slate-500">Amount due</p>
+            <p
+              className={`mt-1 text-2xl font-semibold ${total > paidAmount ? "text-red-600" : "text-emerald-700"}`}
+            >
+              {quote.data ? formatMoney(Math.max(0, total - paidAmount)) : "—"}
+            </p>
+          </div>
+          {quote.error && (
+            <p role="alert" className="text-sm text-red-700">
+              {getErrorMessage(quote.error)}
+            </p>
+          )}
+          {create.error && (
+            <p role="alert" className="text-sm text-red-700">
+              {getErrorMessage(create.error)}
+            </p>
+          )}
+          {invalidPaid && quote.data && (
+            <p role="alert" className="text-sm text-red-700">
+              Paid amount cannot exceed the total.
+            </p>
+          )}
+          <button className={`${orderPrimary} w-full py-3`} type="submit" disabled={!canSubmit}>
+            {create.isPending ? "Creating…" : "Create order"}
+          </button>
+          {!!items.length && (
+            <button
+              type="button"
+              className={`${orderButton} w-full`}
+              disabled={quote.isFetching || (fulfillment === "DELIVERY" && !areaId)}
+              onClick={() => void quote.refetch()}
+            >
+              Refresh totals
+            </button>
+          )}
+        </div>
+      </section>
     </form>
-  </AdminDrawer>;
+  );
 }

@@ -22,6 +22,10 @@ const envSchema = z.object({
   R2_PUBLIC_URL: z.url().optional(),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
+  API_PROXY_SECRET: z.string().min(32).optional(),
+  PUBLIC_CACHE_REDIS_URL: z.url().optional(),
+  RECOMMENDATIONS_SIBLING_FALLBACK_ENABLED: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+  SIMILAR_PRODUCTS_ANALYTICS_KEY: z.string().min(32).optional(),
   SMTP_HOST: z.string().min(1),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535),
   SMTP_USER: z.string().min(1),
@@ -64,6 +68,15 @@ export function validateEnvironment(env: NodeJS.ProcessEnv): AppConfig {
   ) {
     throw new Error('Application secrets must be distinct');
   }
+  if (values.API_PROXY_SECRET && [
+    values.JWT_ACCESS_SECRET,
+    values.JWT_REFRESH_SECRET,
+    values.OTP_HMAC_SECRET,
+    values.PAYMENT_CONFIG_ENCRYPTION_KEY,
+    values.SIMILAR_PRODUCTS_ANALYTICS_KEY,
+  ].includes(values.API_PROXY_SECRET)) {
+    throw new Error('API_PROXY_SECRET must be distinct from other application secrets');
+  }
   if (values.NODE_ENV === 'production') {
     const {
       JWT_ACCESS_SECRET,
@@ -78,7 +91,8 @@ export function validateEnvironment(env: NodeJS.ProcessEnv): AppConfig {
         JWT_REFRESH_SECRET,
         OTP_HMAC_SECRET,
         PAYMENT_CONFIG_ENCRYPTION_KEY,
-      ].some((secret) => secret.startsWith('replace-'))
+        values.API_PROXY_SECRET,
+      ].some((secret) => secret?.startsWith('replace-'))
     ) {
       throw new Error('Replace example auth secrets before production');
     }

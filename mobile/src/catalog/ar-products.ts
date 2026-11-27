@@ -20,7 +20,7 @@ export type ARProduct = {
   glyph: string;
 };
 
-// Sample dimensions are [long horizontal footprint, short horizontal footprint, vertical height].
+// Dimensions are [width, depth, height] in millimetres.
 // Floor offsets negate the GLB's transformed minimum Y so its base meets the detected plane.
 // Kept as static requires so Metro bundles the free GLB files.
 export const arProducts: ARProduct[] = [

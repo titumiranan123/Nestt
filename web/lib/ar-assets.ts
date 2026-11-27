@@ -1,12 +1,40 @@
+import { catalogImageUrl } from "./catalog";
+
+export type ArCatalogRow = {
+  variantId: string;
+  name: string;
+  variantName: string;
+  productSlug: string;
+  category: string;
+  modelUrl: string;
+  usdzUrl: string | null;
+  image: string | null;
+  dimensionsMm: number[];
+  dimensionsVerified?: boolean;
+  purchasable?: boolean;
+  price?: string;
+  roomOptionIds?: string[];
+  placement: string;
+};
+
 export type ArAsset = {
   slug: string;
   name: string;
   category: string;
   description: string;
-  fileName: string;
+  fileName?: string;
   dimensionsMm: [number, number, number];
-  sourceId: string;
-  sourceUrl: string;
+  dimensionsVerified?: boolean;
+  purchasable?: boolean;
+  price?: number;
+  roomOptionIds?: string[];
+  sourceId?: string;
+  sourceUrl?: string;
+  variantId?: string;
+  productSlug?: string;
+  modelUrl?: string;
+  usdzUrl?: string;
+  image?: string;
   placement: "floor" | "wall" | "ceiling";
 };
 
@@ -28,5 +56,34 @@ export function getArAsset(slug: string) {
 }
 
 export function getArAssetUrl(asset: ArAsset) {
-  return `/glb/${asset.fileName}`;
+  return asset.modelUrl ?? `/glb/${asset.fileName}`;
+}
+
+export function catalogArAssets(rows: ArCatalogRow[] | null): ArAsset[] {
+  return (rows ?? []).flatMap((row) => {
+    if (!row || typeof row.modelUrl !== "string" || typeof row.variantId !== "string") return [];
+    const modelUrl = catalogImageUrl(row.modelUrl);
+    if (!modelUrl || (row.placement !== "floor" && row.placement !== "wall") ||
+      !Array.isArray(row.dimensionsMm) || row.dimensionsMm.length !== 3 ||
+      !row.dimensionsMm.every((value) => Number.isFinite(value) && value > 0)) return [];
+
+    const [width, depth, height] = row.dimensionsMm;
+    return [{
+      slug: row.variantId,
+      variantId: row.variantId,
+      productSlug: row.productSlug,
+      name: `${row.name} · ${row.variantName}`,
+      category: row.category,
+      description: `Preview ${row.name} in ${row.variantName}.`,
+      dimensionsMm: [width, height, depth],
+      dimensionsVerified: row.dimensionsVerified === true && row.dimensionsMm.every((value) => value <= 10_000),
+      purchasable: row.purchasable === true,
+      price: typeof row.price === "string" && Number.isFinite(Number(row.price)) && Number(row.price) > 0 ? Number(row.price) : undefined,
+      roomOptionIds: Array.isArray(row.roomOptionIds) ? row.roomOptionIds.filter((id) => typeof id === "string") : [],
+      placement: row.placement,
+      modelUrl,
+      usdzUrl: catalogImageUrl(row.usdzUrl),
+      image: catalogImageUrl(row.image),
+    }];
+  });
 }

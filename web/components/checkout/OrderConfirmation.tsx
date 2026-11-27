@@ -12,6 +12,9 @@ import { CheckoutResult } from "./CheckoutResult";
 import { CheckoutInvoiceButton } from "./CheckoutInvoiceButton";
 import { readPendingOrder, storePendingOrder } from "./checkout-session";
 
+const pendingAction = "inline-flex min-h-11 items-center justify-center px-4 text-center text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 max-sm:w-full";
+const pendingSecondary = `${pendingAction} border border-[#e7e5e0] enabled:hover:bg-[#f8f6f2] enabled:active:bg-[#eee9df]`;
+
 function orderOutcome(order: CustomerOrder): PaymentOutcome {
   if (order.payment === "FAILED" && order.cancelReason !== "SSLCommerz payment cancelled") return "failed";
   if (order.status === "CANCELLED") return "cancelled";
@@ -74,11 +77,11 @@ export function OrderConfirmation({ id, expected, addressSaveFailed }: { id: str
 
   if (!order) {
     return <main className="mx-auto max-w-lg px-4 py-20 text-center">
-      <h1 className="text-xl font-semibold">
+      <h1 className="storefront-section-title font-semibold">
         {failure === 401 ? "Sign in to view your order" : failure === 404 ? "Order not found" :
           failure ? "Couldn’t load the order confirmation" : "Loading order…"}
       </h1>
-      {failure && <Link className="mt-4 inline-block text-sm font-semibold text-[#af3b17] underline"
+      {failure && <Link className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-[#af3b17] underline hover:text-[#843213]"
         href={failure === 401 ? authHref("/login", `/checkout/${expected}/${id}`) : "/account/orders"}>
         {failure === 401 ? "Sign in" : "View your orders"}
       </Link>}
@@ -88,24 +91,24 @@ export function OrderConfirmation({ id, expected, addressSaveFailed }: { id: str
   const invoice = { orderId: order.id, orderCode: order.code };
   if (outcome === "pending") {
     return <main className="mx-auto max-w-lg px-4 py-20">
-      <section className="border border-[#e7e5e0] bg-white p-6">
-        <h1 className="text-2xl font-semibold">{expected === "cancelled" ? "Payment cancellation pending" : "Payment outcome pending"}</h1>
-        <p className="mt-2 text-sm leading-6 text-[#666]">SSLCommerz is still confirming the outcome for order {order.code}.</p>
-        <p className="mt-4 text-sm font-semibold">{money(order.total)}</p>
+      <section className="border border-[#e7e5e0] bg-white p-4 wrap-anywhere sm:p-6">
+        <h1 className="storefront-section-title font-semibold">{expected === "cancelled" ? "Payment cancellation pending" : "Payment outcome pending"}</h1>
+        <p className="mt-2 text-base leading-6 text-[#666]">SSLCommerz is still confirming the outcome for order {order.code}.</p>
+        <p className="mt-4 text-xl font-semibold">{money(order.total)}</p>
         <div className="mt-5 flex flex-wrap gap-3">
           <button type="button" disabled={!!activeAction} onClick={() => void paymentAction("check")}
-            className="cursor-pointer bg-[#e55324] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            className={`${pendingAction} bg-[#e55324] text-white enabled:hover:bg-[#ce451a] enabled:active:bg-[#b63a13]`}>
             {activeAction === "check" ? "Checking…" : "Check payment status"}
           </button>
           {expected !== "success" && <button type="button" disabled={!!activeAction} onClick={() => void paymentAction("resume")}
-            className="cursor-pointer border border-[#e7e5e0] px-4 py-2 text-sm font-semibold disabled:opacity-50">
+            className={pendingSecondary}>
             {activeAction === "resume" ? "Opening…" : "Continue to SSLCommerz"}
           </button>}
           {(expected === "failed" || expected === "cancelled") && <CheckoutInvoiceButton {...invoice}
-            className="cursor-pointer border border-[#e7e5e0] px-4 py-2 text-sm font-semibold disabled:opacity-50" />}
+            className={pendingSecondary} />}
         </div>
         {notice && <p role="status" className="mt-3 text-sm text-[#666]">{notice}</p>}
-        <Link href={`/account/orders/${order.id}`} className="mt-5 inline-block text-sm text-[#af3b17] underline">View order</Link>
+        <Link href={`/account/orders/${order.id}`} className="mt-5 inline-flex min-h-11 items-center text-sm text-[#af3b17] underline hover:text-[#843213]">View order</Link>
       </section>
     </main>;
   }

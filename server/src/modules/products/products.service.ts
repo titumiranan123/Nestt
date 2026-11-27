@@ -1,8 +1,10 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { UpsertARProductAsset } from './dto/ar-product-asset.schemas.js';
 import type { BrandInput } from './dto/brand-input.schema.js';
+import type { ProductPairingsInput } from './dto/product-pairings.schemas.js';
+import { purchasableVariant } from './purchasable-variant.js';
 import type {
   CreateProduct,
   CreateProductVariant,
@@ -25,6 +27,7 @@ const productInclude = {
     include: {
       media: { orderBy: [{ displayOrder: 'asc' as const }, { createdAt: 'asc' as const }] },
       variantOptions: { orderBy: [{ sortOrder: 'asc' as const }] },
+      arAsset: true,
       specification: {
         include: { specs: { orderBy: [{ sortOrder: 'asc' as const }, { label: 'asc' as const }] } },
       },
@@ -32,7 +35,7 @@ const productInclude = {
   },
 };
 
-const storefrontProductCardSelect = {
+export const storefrontProductCardSelect = {
   id: true,
   name: true,
   slug: true,
@@ -40,6 +43,7 @@ const storefrontProductCardSelect = {
   totalReviews: true,
   isPriceOnRequest: true,
   isNewArrival: true,
+  isBestSeller: true,
   category: { select: { id: true, name: true, slug: true } },
   variants: {
     where: { status: 'active', deletedAt: null },
@@ -57,6 +61,14 @@ const storefrontProductCardSelect = {
   },
 } satisfies Prisma.ProductSelect;
 
+const adminPairingSelect = {
+  pairedProductId: true,
+  isActive: true,
+  displayOrder: true,
+  pairedProduct: { select: { id: true, name: true, slug: true, status: true } },
+} satisfies Prisma.PairWellWithSelect;
+const pairingOrder = [{ displayOrder: 'asc' }, { id: 'asc' }] satisfies Prisma.PairWellWithOrderByWithRelationInput[];
+
 const slugify = (value: string) =>
   value
     .normalize('NFKD')
@@ -72,6 +84,7 @@ type ARAssetRow = {
   modelUrl: string;
   usdzUrl: string | null;
   dimensionsMm: unknown;
+  dimensionsVerified: boolean;
   placement: string;
   isPublished: boolean;
   createdAt: Date;
@@ -79,7 +92,7 @@ type ARAssetRow = {
 };
 
 const createVariantData = (input: CreateProductVariant) => {
-  const { slug, specification: _specification, variantOptions: _variantOptions, media: _media, ...data } = input;
+  const { slug, specification: _specification, variantOptions: _variantOptions, media: _media, arAsset: _arAsset, ...data } = input;
   return {
     ...data,
     slug: slug ?? `${slugify(input.name)}-${slugify(input.sku)}`,
@@ -87,13 +100,14 @@ const createVariantData = (input: CreateProductVariant) => {
 };
 
 const updateVariantData = (input: UpdateProductVariant) => {
-  const { slug, specification: _specification, variantOptions: _variantOptions, media: _media, ...data } = input;
+  const { slug, specification: _specification, variantOptions: _variantOptions, media: _media, arAsset: _arAsset, ...data } = input;
   return { ...data, ...(slug !== undefined ? { slug } : {}) };
 };
 
 const createVariantRelations = (input: CreateProductVariant) => ({
   ...(input.variantOptions?.length ? { variantOptions: { create: input.variantOptions } } : {}),
   ...(input.media?.length ? { media: { create: input.media } } : {}),
+  ...(input.arAsset ? { arAsset: { create: input.arAsset } } : {}),
 });
 
 const createSpecificationData = (input: ProductSpecificationInput) => ({
@@ -115,7 +129,7 @@ export class ProductsService {
 
   async getARAsset(variantId: string) {
     const [asset] = await this.db.$queryRaw<ARAssetRow[]>`
-      SELECT "id", "variantId", "modelUrl", "usdzUrl", "dimensionsMm", "placement", "isPublished", "createdAt", "updatedAt"
+      SELECT "id", "variantId", "modelUrl", "usdzUrl", "dimensionsMm", "dimensionsVerified", "placement", "isPublished", "createdAt", "updatedAt"
       FROM "ar_product_assets"
       WHERE "variantId" = ${variantId}::uuid
       LIMIT 1
@@ -131,9 +145,13 @@ export class ProductsService {
     });
     if (!variant) throw new NotFoundException('Product variant not found');
 
-    const [asset] = await this.db.$queryRaw<ARAssetRow[]>`
-      INSERT INTO "ar_product_assets" ("id", "variantId", "modelUrl", "usdzUrl", "dimensionsMm", "placement", "isPublished", "createdAt", "updatedAt")
-      VALUES (gen_random_uuid(), ${variantId}::uuid, ${input.modelUrl}, ${input.usdzUrl ?? null}, ${JSON.stringify(input.dimensionsMm)}::jsonb, ${input.placement}, ${input.isPublished}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    return this.writeARAsset(this.db, variantId, input);
+  }
+
+  private async writeARAsset(tx: Prisma.TransactionClient, variantId: string, input: UpsertARProductAsset) {
+    const [asset] = await tx.$queryRaw<ARAssetRow[]>`
+      INSERT INTO "ar_product_assets" ("id", "variantId", "modelUrl", "usdzUrl", "dimensionsMm", "dimensionsVerified", "placement", "isPublished", "createdAt", "updatedAt")
+      VALUES (gen_random_uuid(), ${variantId}::uuid, ${input.modelUrl}, ${input.usdzUrl ?? null}, ${JSON.stringify(input.dimensionsMm)}::jsonb, ${input.dimensionsVerified ?? false}, ${input.placement}, ${input.isPublished}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       ON CONFLICT ("variantId") DO UPDATE SET
         "modelUrl" = EXCLUDED."modelUrl",
         "usdzUrl" = CASE
@@ -141,10 +159,17 @@ export class ProductsService {
           ELSE "ar_product_assets"."usdzUrl"
         END,
         "dimensionsMm" = EXCLUDED."dimensionsMm",
+        "dimensionsVerified" = CASE
+          WHEN ${input.dimensionsVerified !== undefined} THEN EXCLUDED."dimensionsVerified"
+          WHEN "ar_product_assets"."dimensionsMm" <> EXCLUDED."dimensionsMm"
+            OR "ar_product_assets"."modelUrl" <> EXCLUDED."modelUrl"
+            OR "ar_product_assets"."placement" <> EXCLUDED."placement" THEN false
+          ELSE "ar_product_assets"."dimensionsVerified"
+        END,
         "placement" = EXCLUDED."placement",
         "isPublished" = EXCLUDED."isPublished",
         "updatedAt" = CURRENT_TIMESTAMP
-      RETURNING "id", "variantId", "modelUrl", "usdzUrl", "dimensionsMm", "placement", "isPublished", "createdAt", "updatedAt"
+      RETURNING "id", "variantId", "modelUrl", "usdzUrl", "dimensionsMm", "dimensionsVerified", "placement", "isPublished", "createdAt", "updatedAt"
     `;
     return asset;
   }
@@ -177,12 +202,30 @@ export class ProductsService {
 
   listRecommended() {
     return this.db.$transaction(async (tx) => {
-      const ranked = await tx.$queryRaw<{ id: string; hasSales: boolean }[]>`
-        WITH sales AS (
+      const ranked = await tx.$queryRaw<{ id: string; variantId: string; source: 'sales' | 'featured' | 'catalog' }[]>`
+        WITH eligible AS (
+          SELECT product.id, product."sortOrder", product."isFeatured", selected.id AS "variantId"
+          FROM "products" AS product
+          INNER JOIN "categories" AS category ON category.id = product."categoryId"
+          INNER JOIN LATERAL (
+            SELECT variant.id
+            FROM "product_variants" AS variant
+            WHERE variant."productId" = product.id
+              AND variant.status = 'active' AND variant."deletedAt" IS NULL
+              AND variant.price > 0 AND variant."stockQty" > 0
+              AND variant."stockStatus" IN ('IN_STOCK', 'LOW_STOCK')
+            ORDER BY variant."isDefault" DESC, variant."sortOrder", variant.id
+            LIMIT 1
+          ) AS selected ON TRUE
+          WHERE product.status = 'active' AND product."deletedAt" IS NULL
+            AND NOT product."isPriceOnRequest"
+            AND category."isPublished" AND category."deletedAt" IS NULL
+        ), sales AS (
           SELECT variant."productId", SUM(item.quantity) AS units
           FROM "order_items" AS item
           INNER JOIN "orders" AS customer_order ON customer_order.id = item.order_id
           INNER JOIN "product_variants" AS variant ON variant.id = item.variant_id
+          INNER JOIN eligible ON eligible.id = variant."productId"
           WHERE customer_order.status <> 'CANCELLED'
             AND customer_order.payment_status NOT IN ('FAILED', 'REFUNDED')
             AND (customer_order.status = 'DELIVERED' OR customer_order.payment_status IN ('PAID', 'PARTIALLY_REFUNDED'))
@@ -195,25 +238,36 @@ export class ProductsService {
             )
           GROUP BY variant."productId"
         )
-        SELECT product.id, (sales.units IS NOT NULL) AS "hasSales"
-        FROM "products" AS product
-        LEFT JOIN sales ON sales."productId" = product.id
-        WHERE product.status = 'active' AND product."deletedAt" IS NULL
-        ORDER BY sales.units DESC NULLS LAST, product."sortOrder", product.name, product.id
+        SELECT eligible.id, eligible."variantId",
+          CASE WHEN sales.units IS NOT NULL THEN 'sales'
+               WHEN eligible."isFeatured" THEN 'featured'
+               ELSE 'catalog' END AS source
+        FROM eligible
+        LEFT JOIN sales ON sales."productId" = eligible.id
+        ORDER BY sales.units DESC NULLS LAST, (sales.units IS NULL AND eligible."isFeatured") DESC,
+          eligible."sortOrder", eligible.id
         LIMIT 6
       `;
-      const limit = ranked.length === 6 && ranked.every(({ hasSales }) => hasSales) ? 6 : 4;
-      const ids = ranked.slice(0, limit).map(({ id }) => id);
-      if (!ids.length) return [];
+      if (!ranked.length) return [];
 
       const products = await tx.product.findMany({
-        where: { id: { in: ids } },
-        select: storefrontProductCardSelect,
+        where: { id: { in: ranked.map(({ id }) => id) } },
+        select: {
+          ...storefrontProductCardSelect,
+          variants: {
+            ...storefrontProductCardSelect.variants,
+            where: { id: { in: ranked.map(({ variantId }) => variantId) } },
+            select: {
+              ...storefrontProductCardSelect.variants.select,
+              arAsset: { select: { isPublished: true } },
+            },
+          },
+        },
       });
       const byId = new Map(products.map((product) => [product.id, product]));
-      return ids.flatMap((id) => {
+      return ranked.flatMap(({ id, source }) => {
         const product = byId.get(id);
-        return product ? [product] : [];
+        return product?.variants.length ? [{ ...product, source }] : [];
       });
     }, { isolationLevel: 'RepeatableRead' });
   }
@@ -235,8 +289,18 @@ export class ProductsService {
         brand: { select: { id: true, name: true, slug: true } },
         careItems: { orderBy: { displayOrder: 'asc' } },
         pairSources: {
-          where: { isActive: true, pairedProduct: { status: 'active', deletedAt: null } },
-          orderBy: [{ displayOrder: 'asc' }, { id: 'asc' }],
+          where: {
+            isActive: true,
+            pairedProduct: {
+              slug: { not: slug },
+              status: 'active',
+              deletedAt: null,
+              isPriceOnRequest: false,
+              category: { isPublished: true, deletedAt: null },
+              variants: { some: purchasableVariant },
+            },
+          },
+          orderBy: pairingOrder,
           select: {
             heading: true,
             pairedProduct: {
@@ -244,6 +308,8 @@ export class ProductsService {
                 ...storefrontProductCardSelect,
                 variants: {
                   ...storefrontProductCardSelect.variants,
+                  where: purchasableVariant,
+                  orderBy: [{ isDefault: 'desc' }, { sortOrder: 'asc' }, { id: 'asc' }],
                   select: { ...storefrontProductCardSelect.variants.select, stockQty: true, stockStatus: true },
                 },
               },
@@ -278,6 +344,7 @@ export class ProductsService {
     const optionsById = new Map(options.map((option) => [option.id, option]));
     return {
       ...product,
+      pairSources: product.pairSources.filter(({ pairedProduct }) => pairedProduct.variants.length > 0),
       variants: product.variants.map((variant) => ({
         ...variant,
         arAsset: variant.arAsset?.isPublished ? variant.arAsset : null,
@@ -293,6 +360,51 @@ export class ProductsService {
         }),
       })),
     };
+  }
+
+  async listPairings(productId: string) {
+    const product = await this.db.product.findFirst({
+      where: { id: productId, deletedAt: null },
+      select: {
+        pairSources: {
+          where: { pairedProduct: { deletedAt: null } },
+          select: adminPairingSelect,
+          orderBy: pairingOrder,
+        },
+      },
+    });
+    if (!product) throw new NotFoundException('Product not found');
+    return product.pairSources;
+  }
+
+  updatePairings(productId: string, pairings: ProductPairingsInput['pairings']) {
+    const sourceProductId = productId.toLowerCase();
+    const targetIds = pairings.map(({ pairedProductId }) => pairedProductId);
+    if (targetIds.includes(sourceProductId)) {
+      throw new BadRequestException('A product cannot be paired with itself');
+    }
+
+    return this.db.$transaction(async (tx) => {
+      // Serialize replacements for the same product so every saved order is applied as a whole.
+      const source = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM products WHERE id = ${sourceProductId}::uuid AND "deletedAt" IS NULL FOR NO KEY UPDATE
+      `;
+      if (!source.length) throw new NotFoundException('Product not found');
+      const targets = await tx.product.count({ where: { id: { in: targetIds }, deletedAt: null } });
+      if (targets !== targetIds.length) {
+        throw new BadRequestException('One or more paired products are unavailable');
+      }
+
+      await tx.pairWellWith.deleteMany({ where: { sourceProductId, pairedProductId: { notIn: targetIds } } });
+      for (const [displayOrder, { pairedProductId, isActive }] of pairings.entries()) {
+        await tx.pairWellWith.upsert({
+          where: { sourceProductId_pairedProductId: { sourceProductId, pairedProductId } },
+          create: { sourceProductId, pairedProductId, isActive, displayOrder },
+          update: { isActive, displayOrder },
+        });
+      }
+      return tx.pairWellWith.findMany({ where: { sourceProductId }, select: adminPairingSelect, orderBy: pairingOrder });
+    });
   }
 
   listAdmin() {
@@ -425,6 +537,7 @@ export class ProductsService {
       include: {
         media: { orderBy: [{ displayOrder: 'asc' }, { createdAt: 'asc' }] },
         variantOptions: { orderBy: [{ sortOrder: 'asc' }] },
+        arAsset: true,
         specification: { include: { specs: { orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }] } } },
       },
     });
@@ -437,6 +550,7 @@ export class ProductsService {
       include: {
         media: { orderBy: [{ displayOrder: 'asc' }, { createdAt: 'asc' }] },
         variantOptions: { orderBy: [{ sortOrder: 'asc' }] },
+        arAsset: true,
         specification: { include: { specs: { orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }] } } },
       },
     });
@@ -459,6 +573,7 @@ export class ProductsService {
       include: {
         media: { orderBy: [{ displayOrder: 'asc' }, { createdAt: 'asc' }] },
         variantOptions: { orderBy: [{ sortOrder: 'asc' }] },
+        arAsset: true,
         specification: { include: { specs: { orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }] } } },
       },
     });
@@ -484,11 +599,17 @@ export class ProductsService {
           await tx.productMedia.createMany({ data: input.media.map((media) => ({ ...media, variantId })) });
         }
       }
+      if (input.arAsset) {
+        await this.writeARAsset(tx, variantId, input.arAsset);
+      } else if (input.arAsset === null) {
+        await tx.aRProductAsset.deleteMany({ where: { variantId } });
+      }
       return tx.productVariant.findUniqueOrThrow({
         where: { id: variantId },
         include: {
           media: { orderBy: [{ displayOrder: 'asc' }, { createdAt: 'asc' }] },
           variantOptions: { orderBy: [{ sortOrder: 'asc' }] },
+          arAsset: true,
           specification: {
             include: { specs: { orderBy: [{ sortOrder: 'asc' }, { label: 'asc' }] } },
           },

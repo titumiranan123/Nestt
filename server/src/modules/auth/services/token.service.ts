@@ -7,6 +7,7 @@ import { jwtConfig } from '../../../config/jwt.config.js';
 import { AuthCrypto } from './auth-crypto.service.js';
 import { AuthRepository } from '../auth.repository.js';
 import { RedisAuthStore } from '../redis-auth-store.service.js';
+import { RateLimitExceeded } from '../../../common/api-policy/rate-limit.exception.js';
 
 const tokenClaims = z.object({
   sub: z.uuid(),
@@ -116,6 +117,7 @@ export class TokenService {
       this.config.values,
     );
     const claims = await this.verify(token, 'refresh');
+    await this.enforceSessionLimit('refresh', claims.sub);
     const user = await this.repo.userById(claims.sub);
     if (!user || user.authVersion !== claims.ver || user.status !== 'ACTIVE')
       throw new UnauthorizedException('Invalid or expired token');
@@ -157,6 +159,13 @@ export class TokenService {
 
   async logout(token: string): Promise<void> {
     const claims = await this.verify(token, 'refresh');
+    await this.enforceSessionLimit('logout', claims.sub);
     await this.redis.revokeSession(claims.jti, claims.sub);
+  }
+
+  private async enforceSessionLimit(action: 'refresh' | 'logout', userId: string) {
+    const key = this.crypto.tokenHash(`${action}\0${userId}`);
+    const wait = await this.redis.hitLimit(`auth-session:${key}`, 30, 60);
+    if (wait) throw new RateLimitExceeded(wait);
   }
 }

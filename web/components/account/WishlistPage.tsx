@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { ProductBadges } from "@/components/shared/ProductBadges";
 import { useAccount } from "./AccountProvider";
 import { Badge, EmptyState, Icon, Modal, PageHeading } from "./ui";
 import { money } from "@/lib/account/data";
@@ -66,6 +67,7 @@ export function WishlistPage() {
                 <h2>
                   <button onClick={() => setSelected(p)}>{p.name}</button>
                 </h2>
+                <ProductBadges product={p} />
                 <p className="product-finish">{p.finish}</p>
                 <Badge tone={p.stock ? "good" : "neutral"}>
                   {p.stock ? "In stock" : "Out of stock"}
@@ -129,6 +131,7 @@ function ProductOptionsDialog({
       />
       <p className="product-category">{product.category}</p>
       <h3 className="product-options-title">{product.name}</h3>
+      <ProductBadges product={product} className="mt-2" />
       <strong className="product-price">{product.isPriceOnRequest ? "Price on request" : money(product.price)}</strong>
       <p className="product-finish">{product.finish}</p>
       {product.stock > 0 && product.canAddToCart ? (

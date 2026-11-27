@@ -3,7 +3,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useId, useState } from "react";
-import { siteFont } from "@/lib/fonts";
 import { CheckoutResultCartButton } from "./CheckoutResultCartButton";
 import { CheckoutInvoiceButton } from "./CheckoutInvoiceButton";
 import "./CheckoutResult.css";
@@ -125,7 +124,7 @@ export function CheckoutResult({ status, confirmation, summary, preview, orderPl
     notice: confirmation.payOnDelivery ? "Payment is due when your order arrives." : "Your payment was received.",
   } : copy[status];
   return (
-    <div className={`${siteFont.className} checkout-result`} data-outcome={status}>
+    <div className="checkout-result" data-outcome={status}>
       <main className="shell main">
         <nav aria-label="Breadcrumb" className="breadcrumb">
           <Link href="/">Home</Link><Icon name="chevron" size={12} />

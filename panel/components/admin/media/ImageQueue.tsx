@@ -1,12 +1,15 @@
 "use client";
 
-import { Image, Star, Trash2 } from "lucide-react";
+import { Image, LoaderCircle, Star, Trash2 } from "lucide-react";
 
-export type LocalImage = { id: string; file: File; preview: string; primary: boolean; status: "Ready" | "Uploaded" };
+export type LocalImage = { id: string; file: File; preview: string; primary: boolean; position: number; status: "Ready" | "Uploaded" };
 
-export function ImageQueue({ items, onPrimary, onRemove, disabled }: {
+export function ImageQueue({ items, onPrimary, onRemove, batchLocked, canDelete, uploading, deletingId }: {
   items: LocalImage[];
-  disabled: boolean;
+  batchLocked: boolean;
+  canDelete: boolean;
+  uploading: boolean;
+  deletingId?: string;
   onPrimary: (id: string) => void;
   onRemove: (id: string) => void;
 }) {
@@ -32,11 +35,20 @@ export function ImageQueue({ items, onPrimary, onRemove, disabled }: {
 <p title={item.file.name} className="truncate text-xs font-semibold text-gray-800">{item.file.name}</p>
 <p className="mt-1 text-[10px] text-gray-500">{(item.file.size / 1024 / 1024).toFixed(2)} MB · {item.file.type.split("/")[1]?.toUpperCase()}</p>
 <div className="mt-3 flex items-center justify-between gap-2">
-<button type="button" disabled={disabled} onClick={() => onPrimary(item.id)} className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${item.primary ? "bg-orange-50 text-accent" : "bg-brand-soft text-brand hover:bg-brand/15"}`}>
+<button type="button" disabled={batchLocked} onClick={() => onPrimary(item.id)} className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${item.primary ? "bg-orange-50 text-accent" : "bg-brand-soft text-brand hover:bg-brand/15"}`}>
 <Star size={12} />{item.primary ? "Lead image" : "Set as primary"}</button>
-<button type="button" disabled={disabled} onClick={() => onRemove(item.id)} aria-label={`Remove ${item.file.name}`} className="grid size-8 place-items-center rounded-lg text-gray-400 hover:bg-rose-50 hover:text-rose-600">
-<Trash2 size={15} />
-</button>
+{(item.status === "Ready" || canDelete) && (
+  <button
+    type="button"
+    disabled={uploading || (item.status === "Uploaded" && !!deletingId)}
+    onClick={() => onRemove(item.id)}
+    aria-label={`${item.status === "Uploaded" ? "Delete" : "Remove"} ${item.file.name}`}
+    aria-busy={deletingId === item.id}
+    className="grid size-8 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+  >
+    {deletingId === item.id ? <LoaderCircle size={15} className="animate-spin" /> : <Trash2 size={15} />}
+  </button>
+)}
 </div>
 </div>
     </article>)}</div> : <div className="px-4 py-14 text-center">

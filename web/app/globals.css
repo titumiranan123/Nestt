@@ -20,6 +20,34 @@
   --font-mono: var(--font-geist-mono);
 }
 
+@layer base {
+  :where(
+    a[href],
+    button:enabled,
+    select:enabled,
+    summary,
+    input:enabled:is([type="button"], [type="checkbox"], [type="radio"], [type="reset"], [type="submit"])
+  ):not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .storefront-section-title {
+    font-size: clamp(28px, 8.25vw, 32px);
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  @media (min-width: 768px) {
+    .storefront-section-title {
+      font-size: 40px;
+      line-height: 44px;
+      text-wrap: wrap;
+    }
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -27,6 +55,34 @@
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 76px;
+}
+
+html:has(.product-modal:modal) {
+  overflow: hidden;
+  padding-inline-end: var(--product-modal-page-gutter, 0px);
+}
+
+.product-modal {
+  overflow: clip;
+}
+
+.product-modal-scroll {
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.product-modal-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.product-modal-scroll:focus-visible {
+  outline: 2px solid #f15a22;
+  outline-offset: -2px;
 }
 
 @keyframes product-drawer-enter {

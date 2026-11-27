@@ -11,8 +11,10 @@ import {
 import type { SslConfigInput } from './dto/payment-config.schemas.js';
 import { PaymentConfigService } from './payment-config.service.js';
 import { PaymentConfigAdminGuard } from './payment-config-admin.guard.js';
+import { InvalidatePublicCache } from '../../common/api-policy/public-cache.js';
 
 @Controller('admin/payment-config')
+@InvalidatePublicCache('payment')
 @UseGuards(JwtAuthGuard, PaymentConfigAdminGuard, PermissionsGuard)
 @Roles(RoleEnum.ADMIN, RoleEnum.SUPER_ADMIN)
 export class PaymentConfigAdminController {

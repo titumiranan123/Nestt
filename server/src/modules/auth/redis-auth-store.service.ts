@@ -3,6 +3,7 @@ import {
   Logger,
   OnModuleDestroy,
   OnModuleInit,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import { createClient, type RedisClientType } from 'redis';
@@ -13,8 +14,38 @@ const ISSUE_TTL_SECONDS = 10 * 60;
 
 const HIT_LIMIT_SCRIPT = `
   local count = redis.call('INCR', KEYS[1])
-  if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
-  return count
+  local ttl = redis.call('TTL', KEYS[1])
+  if ttl < 0 then
+    redis.call('EXPIRE', KEYS[1], ARGV[1])
+    ttl = tonumber(ARGV[1])
+  end
+  if count <= tonumber(ARGV[2]) then return 0 end
+  return math.max(1, ttl)
+`;
+
+const RESERVE_COOLDOWN_SCRIPT = `
+  if redis.call('SET', KEYS[1], ARGV[1], 'NX', 'EX', ARGV[2]) then return 0 end
+  return math.max(1, redis.call('TTL', KEYS[1]))
+`;
+
+const RELEASE_COOLDOWN_SCRIPT = `
+  if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end
+  return 0
+`;
+
+const PASSWORD_BACKOFF_SCRIPT = `
+  local now = tonumber(redis.call('TIME')[1])
+  if ARGV[1] == 'failure' then
+    local failures = redis.call('HINCRBY', KEYS[1], 'failures', 1)
+    if failures == 1 then redis.call('EXPIRE', KEYS[1], 600) end
+    if failures >= 3 then
+      local delay = 2 ^ math.min(failures - 2, 5)
+      redis.call('HSET', KEYS[1], 'retryAt', now + delay)
+    end
+    return 0
+  end
+  local retryAt = tonumber(redis.call('HGET', KEYS[1], 'retryAt') or '0')
+  return math.max(0, retryAt - now)
 `;
 
 const CONSUME_CHALLENGE_SCRIPT = `
@@ -182,14 +213,45 @@ export class RedisAuthStore implements OnModuleInit, OnModuleDestroy {
     key: string,
     limit: number,
     windowSeconds: number,
-  ): Promise<boolean> {
-    const count = Number(
-      await this.client.eval(HIT_LIMIT_SCRIPT, {
+  ): Promise<number> {
+    return this.rateLimitCommand(HIT_LIMIT_SCRIPT, key, [String(windowSeconds), String(limit)]);
+  }
+
+  reserveCooldown(key: string, owner: string, seconds: number): Promise<number> {
+    return this.rateLimitCommand(RESERVE_COOLDOWN_SCRIPT, key, [owner, String(seconds)]);
+  }
+
+  passwordBackoff(key: string, operation: 'check' | 'failure'): Promise<number> {
+    return this.rateLimitCommand(PASSWORD_BACKOFF_SCRIPT, `password:${key}`, [operation]);
+  }
+
+  async clearPasswordBackoff(key: string): Promise<void> {
+    try {
+      const redis = this.client.withCommandOptions({ abortSignal: AbortSignal.timeout(1500) });
+      await redis.del(`nestt:auth:limit:password:${key}`);
+    } catch {
+      this.logger.warn('Could not reset password login backoff');
+    }
+  }
+
+  async releaseCooldown(key: string, owner: string): Promise<void> {
+    try {
+      await this.rateLimitCommand(RELEASE_COOLDOWN_SCRIPT, key, [owner]);
+    } catch {
+      this.logger.warn('Could not release checkout OTP cooldown');
+    }
+  }
+
+  private async rateLimitCommand(script: string, key: string, args: string[]): Promise<number> {
+    try {
+      const redis = this.client.withCommandOptions({ abortSignal: AbortSignal.timeout(1500) });
+      return Number(await redis.eval(script, {
         keys: [`nestt:auth:limit:${key}`],
-        arguments: [String(windowSeconds)],
-      }),
-    );
-    return count <= limit;
+        arguments: args,
+      }));
+    } catch {
+      throw new ServiceUnavailableException('Request protection is temporarily unavailable');
+    }
   }
 
   async issueChallenge(

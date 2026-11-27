@@ -1,4 +1,6 @@
-import { BadRequestException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { RateLimitExceeded } from '../../common/api-policy/rate-limit.exception.js';
 import { ChallengePurpose } from '../auth/challenge-purpose.js';
 import { RedisAuthStore } from '../auth/redis-auth-store.service.js';
 import { OtpService } from '../auth/services/otp.service.js';
@@ -10,11 +12,17 @@ export class CheckoutPhoneService {
   async request(userId: string | undefined, target: string, phone: string, ip: string) {
     this.otp.assertPhoneDelivery();
     const phoneKey = this.otp.hash(ChallengePurpose.CHECKOUT_PHONE, phone, 'cooldown');
-    if (!(await this.redis.hitLimit(`checkout-phone:cooldown:${phoneKey}`, 1, 45))) {
-      throw new HttpException('Wait 45 seconds before requesting another code', HttpStatus.TOO_MANY_REQUESTS);
+    const key = `checkout-phone:cooldown:${phoneKey}`;
+    const owner = randomUUID();
+    const wait = await this.redis.reserveCooldown(key, owner, 45);
+    if (wait) throw new RateLimitExceeded(wait, 'Wait before requesting another code');
+    try {
+      await this.otp.enforceLimit('checkout-phone-send', phone, ip);
+      await this.otp.sendChallenge(ChallengePurpose.CHECKOUT_PHONE, target, userId, phone);
+    } catch (error) {
+      await this.redis.releaseCooldown(key, owner);
+      throw error;
     }
-    await this.otp.enforceLimit('checkout-phone-send', phone, ip);
-    await this.otp.sendChallenge(ChallengePurpose.CHECKOUT_PHONE, target, userId, phone);
     return { phoneEnding: phone.slice(-4) };
   }
 

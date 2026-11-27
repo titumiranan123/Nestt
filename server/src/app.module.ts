@@ -5,6 +5,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { CategoriesModule } from './modules/categories/categories.module.js';
+import { CatalogGroupsModule } from './modules/catalog-groups/catalog-groups.module.js';
 import { OrdersModule } from './modules/orders/orders.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { SeoModule } from './modules/seo/seo.module.js';
@@ -23,17 +24,22 @@ import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
 import { CouponsModule } from './modules/coupons/coupons.module.js';
 import { AdminToolsModule } from './modules/admin-tools/admin-tools.module.js';
+import { StoreLocationsModule } from './modules/store-locations/store-locations.module.js';
+import { ApiPolicyModule } from './common/api-policy/api-policy.module.js';
 
 @Module({
   imports: [
     ConfigModule,
+    ApiPolicyModule,
     DatabaseModule,
     DashboardModule,
     ReportsModule,
     CouponsModule,
     AdminToolsModule,
+    StoreLocationsModule,
     AuthModule,
     CategoriesModule,
+    CatalogGroupsModule,
     OrdersModule,
     PaymentsModule,
     SeoModule,

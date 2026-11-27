@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { ProductsListingPage } from "@/components/products/ProductsListingPage";
 import { SeoStructuredData } from "@/components/SeoStructuredData";
+import { loadPublicArCatalog, loadPublicAttributes } from "@/lib/public-products";
 import { getPublicSeoMetadata, seoRobots, seoTwitterCard } from "@/lib/seo";
 
 const defaultMetadata: Metadata = {
@@ -26,5 +28,15 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ProductsRoute() {
   const seo = await getPublicSeoMetadata("products");
-  return <><SeoStructuredData content={seo?.schema ?? null}/><ProductsListingPage /></>;
+  return <>
+    <SeoStructuredData content={seo?.schema ?? null} />
+    <Suspense fallback={<div className="min-h-screen bg-white" />}>
+      <CatalogListing />
+    </Suspense>
+  </>;
+}
+
+async function CatalogListing() {
+  const [attributes, arCatalog] = await Promise.all([loadPublicAttributes(), loadPublicArCatalog()]);
+  return <ProductsListingPage attributes={attributes ?? []} arVariantIds={arCatalog?.map(({ variantId }) => variantId) ?? []} />;
 }

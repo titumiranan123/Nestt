@@ -28,8 +28,10 @@ import type {
   StockThresholdInput,
 } from './inventory.schemas.js';
 import { InventoryService } from './inventory.service.js';
+import { InvalidatePublicCache } from '../../common/api-policy/public-cache.js';
 
 @Controller('admin/inventory')
+@InvalidatePublicCache('catalog')
 @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
 @Roles(RoleEnum.ADMIN, RoleEnum.SUPER_ADMIN, RoleEnum.MANAGER, RoleEnum.SUPPORT)
 export class InventoryAdminController {

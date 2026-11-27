@@ -3,7 +3,8 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ChallengePurpose, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { ChallengePurpose } from './challenge-purpose.js';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthService } from './auth.service.js';
 import type { AuthRepository } from './auth.repository.js';
@@ -36,6 +37,7 @@ function setup() {
     userByEmail: vi.fn(async () => null),
     userByPhone: vi.fn(async () => null),
     userById: vi.fn(async () => null),
+    permissionsForUser: vi.fn(async () => []),
     createEmailUser: vi.fn(async () => makeUser()),
     updatePendingPassword: vi.fn(async () => ({ count: 1 })),
     verifyEmail: vi.fn(async () => null),
@@ -50,6 +52,9 @@ function setup() {
   };
   const otp = {
     enforceLimit: vi.fn(async () => {}),
+    checkPasswordBackoff: vi.fn(async () => 'backoff-key'),
+    recordPasswordFailure: vi.fn(async () => {}),
+    clearPasswordBackoff: vi.fn(async () => {}),
     sendChallenge: vi.fn(async () => {}),
     hash: vi.fn(
       (purpose: string, target: string, code: string) =>
@@ -196,7 +201,7 @@ describe('AuthService', () => {
   });
 
   it('logs in verified accounts and performs a dummy hash for unknown accounts', async () => {
-    const { service, repo, crypto, tokens } = setup();
+    const { service, repo, crypto, tokens, otp } = setup();
     const user = makeUser();
     repo.userByEmail.mockResolvedValueOnce(user as never);
     await expect(service.loginEmail('person@example.com', 'password', 'ip')).resolves.toMatchObject({
@@ -204,10 +209,12 @@ describe('AuthService', () => {
       user: { id: 'user-id' },
     });
     expect(tokens.issue).toHaveBeenCalledWith(user);
+    expect(otp.clearPasswordBackoff).toHaveBeenCalledWith('backoff-key');
 
     repo.userByEmail.mockResolvedValueOnce(null);
     await expect(service.loginEmail('missing@example.com', 'password', 'ip')).rejects.toBeInstanceOf(UnauthorizedException);
     expect(crypto.hashPassword).toHaveBeenCalledWith('password');
+    expect(otp.recordPasswordFailure).toHaveBeenCalledWith('backoff-key');
   });
 
   it('rejects a wrong password or an unverified email at login', async () => {

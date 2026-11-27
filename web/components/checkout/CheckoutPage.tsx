@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { cartKey, useCart, type VariantCartItem } from "@/components/cart/CartProvider";
 import { useCartCatalog } from "@/components/cart/useCartCatalog";
+import { showProductModal } from "@/components/shared/product-modal";
 import { AccountApiError, accountApi, accountSessionEnded, normalizedPhone, type CheckoutInput, type PublicCheckoutInput, type CheckoutPayment, type CheckoutQuote } from "@/lib/account/api";
 import { money } from "@/lib/account/data";
 import type { Address, DeliveryDivision, Profile } from "@/lib/account/types";
@@ -12,9 +13,10 @@ import { variantImage } from "@/lib/catalog";
 import { readPendingOrder, storePendingOrder, type PendingOrder } from "./checkout-session";
 import "./CheckoutOtpDialog.css";
 
-const control = "min-h-10 w-full rounded-full border border-[#e3e3e3] bg-white px-4 text-sm outline-none focus:border-[#888]";
-const textAreaControl = "min-h-28 w-full rounded-xl border border-[#e3e3e3] bg-white px-4 py-3 text-sm outline-none focus:border-[#888]";
-const primary = "flex min-h-11 w-full items-center justify-center bg-[#e55324] px-4 text-sm font-semibold text-white hover:bg-[#ce451a] disabled:cursor-not-allowed disabled:opacity-50";
+const control = "min-h-11 w-full min-w-0 rounded-full border border-[#e3e3e3] bg-white px-4 text-base outline-none focus:border-[#888] sm:min-h-10 sm:text-sm";
+const textAreaControl = "min-h-28 w-full min-w-0 rounded-xl border border-[#e3e3e3] bg-white px-4 py-3 text-base outline-none focus:border-[#888] sm:text-sm";
+const primary = "flex min-h-11 w-full items-center justify-center bg-[#e55324] px-4 font-semibold text-white transition-colors enabled:hover:bg-[#ce451a] enabled:active:bg-[#b63a13] disabled:cursor-not-allowed disabled:opacity-50";
+const optionLabel = "flex min-h-11 cursor-pointer items-center gap-2 text-base/5 hover:text-[#af3b17] has-disabled:cursor-not-allowed sm:min-h-0";
 const CHECKOUT_OTP_RESEND_SECONDS = 45;
 type Customer = { profile: Profile; areas: DeliveryDivision[]; addresses: Address[] };
 type Verification = { input: CheckoutInput; save: boolean; publicCheckout: boolean; phoneEnding?: string };
@@ -342,11 +344,11 @@ export function CheckoutPage() {
           <button type="button" onClick={openCart} className="cursor-pointer hover:underline">Cart</button><span aria-hidden="true">›</span>
           <span aria-current="page">Checkout</span>
         </nav>
-        <h1 className="mb-7 mt-3 text-center text-[32px] font-semibold tracking-tight">Checkout</h1>
-        <form onSubmit={submitCheckout} className="grid items-start gap-4 lg:grid-cols-[1fr_1.08fr]">
-          <div className="space-y-3">
+        <h1 className="mb-7 mt-3 text-center text-[32px]/[38px] font-semibold tracking-tight md:text-[40px]/[48px]">Checkout</h1>
+        <form onSubmit={submitCheckout} className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
+          <div className="min-w-0 space-y-3">
             <section className="border border-[#e8e8e8] p-4">
-              <h2 className="text-sm font-semibold">Shipping &amp; Delivery</h2>
+              <h2 className="text-xl/5 font-semibold">Shipping &amp; Delivery</h2>
               {accountState === "loading" && <p role="status" className="mt-4 text-sm text-[#666]">Loading your shipping details…</p>}
               {accountState === "error" && <p role="alert" className="mt-4 text-sm text-[#a04433]">
                 Couldn’t load shipping details. <button type="button" onClick={() => window.location.reload()} className="cursor-pointer underline">Try again</button>
@@ -383,7 +385,7 @@ export function CheckoutPage() {
                     <Field label="Postal Code (Optional)" name="postalCode" autoComplete="postal-code" maxLength={20} placeholder="1212" />
                     <TextArea label="Address" name="address" autoComplete="street-address" required maxLength={500} placeholder="Enter your full address" className="sm:col-span-2" />
                   </div>
-                  <label className="flex items-center gap-2 text-xs text-[#555]"><input type="checkbox" name="save" className="accent-[#f15a22]" />Save this address to my account</label>
+                  <label className={`${optionLabel} text-[#555]`}><input type="checkbox" name="save" className="accent-[#f15a22]" />Save this address to my account</label>
                 </>}
                 {saved && <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Email" name="contactEmail" type="email" autoComplete="email" required maxLength={255} defaultValue={customer?.profile.email ?? ""} />
@@ -392,17 +394,17 @@ export function CheckoutPage() {
               </fieldset>}
             </section>
             <section id="payment-method" className="border border-[#e8e8e8] p-4">
-              <h2 className="text-sm font-semibold">Payment Method</h2>
-              <label className="mt-3 flex items-center gap-2 text-sm"><input type="radio" name="payment" checked={payment === "CASH_ON_DELIVERY"} onChange={() => setPayment("CASH_ON_DELIVERY")} className="accent-[#f15a22]" />Cash on Delivery (COD)</label>
-              <p className="mt-1 pl-5 text-xs text-[#666]">Pay when your order arrives</p>
-              {sslEnabled && <label className="mt-3 flex items-center gap-2 text-sm">
+              <h2 className="text-xl/5 font-semibold">Payment Method</h2>
+              <label className={`mt-3 ${optionLabel}`}><input type="radio" name="payment" checked={payment === "CASH_ON_DELIVERY"} onChange={() => setPayment("CASH_ON_DELIVERY")} className="accent-[#f15a22]" />Cash on Delivery (COD)</label>
+              <p className="pl-5 text-base/5 text-[#666] sm:mt-1">Pay when your order arrives</p>
+              {sslEnabled && <label className={`mt-3 ${optionLabel}`}>
                 <input type="radio" name="payment" checked={payment === "SSL_COMMERZ"} onChange={() => setPayment("SSL_COMMERZ")} className="accent-[#f15a22]" />Pay online with SSLCommerz
               </label>}
             </section>
           </div>
 
-          <section className="border border-[#e8e8e8] p-4 lg:sticky lg:top-5">
-            <h2 className="text-sm font-semibold">Order Summary</h2>
+          <section className="min-w-0 border border-[#e8e8e8] p-4 xl:sticky xl:top-20">
+            <h2 className="text-xl/5 font-semibold">Order Summary</h2>
             {catalogLoading && <p role="status" className="py-4 text-xs text-[#666]">Loading products…</p>}
             {catalogError && <p role="alert" className="py-4 text-xs text-[#a04433]">Couldn’t load your cart. Reload to try again.</p>}
             {!catalogLoading && !catalogError && <div className="mt-2 divide-y divide-[#eee]">
@@ -414,22 +416,22 @@ export function CheckoutPage() {
                   <div className="size-[46px] shrink-0 overflow-hidden bg-[#f4f2ed]">
                     {image && <img src={image.url} alt={image.alt ?? product.name} className="h-full w-full object-cover" />}
                   </div>
-                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{product.name}</p><p className="text-xs text-[#666]">{variant.name} · Qty {item.quantity}</p></div>
-                  <strong className="shrink-0 text-sm font-medium">{money(line ? Number(line.lineTotal) : Number(variant.price) * item.quantity)}</strong>
+                  <div className="min-w-0 flex-1 wrap-anywhere"><p className="text-base/5 font-medium">{product.name}</p><p className="text-xs text-[#666]">{variant.name} · Qty {item.quantity}</p></div>
+                  <strong className="max-w-[40%] text-right text-base/5 font-medium wrap-anywhere">{money(line ? Number(line.lineTotal) : Number(variant.price) * item.quantity)}</strong>
                 </article>;
               })}
             </div>}
             {!catalogLoading && !catalogError && !cartReady && <p role="alert" className="my-2 text-xs text-[#a04433]">
               Check item availability and quantities in your <button type="button" onClick={openCart} className="cursor-pointer underline">cart</button>.
             </p>}
-            <dl className="mt-2 border-t border-[#e5e5e5] pt-3 text-sm">
+            <dl className="mt-2 border-t border-[#e5e5e5] pt-3 text-base/5">
               <TotalRow label="Total items" value={String(count)} />
               <TotalRow label="Subtotal" value={money(currentQuote ? Number(currentQuote.subtotal) : subtotal)} />
               <TotalRow label="Delivery charge" value={currentQuote ? money(Number(currentQuote.shippingCharge)) : quoteKey && !currentError ? "Calculating…" : "Select a delivery area"} />
               <TotalRow label="Total" value={currentQuote ? money(Number(currentQuote.total)) : "—"} total />
             </dl>
             {currentError && <p role="alert" className="mt-3 text-xs text-[#a04433]">{currentError} <button type="button" onClick={refreshQuote} className="cursor-pointer underline">Retry total</button></p>}
-            <button type="submit" disabled={!currentQuote || submitting || !!verification} className={`mt-4 ${primary}`}>
+            <button type="submit" disabled={!currentQuote || submitting || !!verification} className={`mt-4 text-base/5 ${primary}`}>
               {submitting ? "Processing…" : "Checkout"}
             </button>
             {submitError && <p role="alert" className="mt-3 text-sm text-[#a04433]">{submitError}</p>}
@@ -458,7 +460,7 @@ function CheckoutOtpDialog({ phoneEnding, error, sending, verifying, onClose, on
   const busy = sending || verifying;
   const code = digits.join("");
   useEffect(() => {
-    dialog.current?.showModal();
+    showProductModal(dialog.current);
     inputs.current[0]?.focus();
   }, []);
   useEffect(() => {
@@ -487,21 +489,21 @@ function CheckoutOtpDialog({ phoneEnding, error, sending, verifying, onClose, on
 
   return <dialog ref={dialog} aria-labelledby="checkout-otp-title"
     onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}
-    className="checkout-otp-dialog fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-[#eee7e2] bg-white p-6 text-[#292929] shadow-[0_24px_80px_rgba(33,24,18,0.24)] backdrop:bg-[#201811]/55 sm:p-8">
+    className="product-modal product-modal-scroll checkout-otp-dialog fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md rounded-2xl border border-[#eee7e2] bg-white p-4 text-[#292929] shadow-[0_24px_80px_rgba(33,24,18,0.24)] backdrop:bg-[#201811]/55 sm:p-8">
     <div className="relative text-center">
       <span aria-hidden="true" className="mx-auto mb-3 flex size-11 items-center justify-center rounded-full bg-[#fff1eb] text-[#e55324]">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-5"><path d="M7 3h10v18H7z"/><path d="M10 6h4M11 18h2"/></svg>
       </span>
-      <h2 id="checkout-otp-title" className="font-serif text-2xl font-semibold tracking-tight sm:text-[28px]">Verify your phone</h2>
+      <h2 id="checkout-otp-title" className="text-2xl font-semibold tracking-tight sm:text-[28px]">Verify your phone</h2>
       <button type="button" aria-label="Close phone verification" disabled={busy}
-        onClick={onClose} className="absolute right-0 top-0 cursor-pointer p-1 text-2xl leading-none text-[#777] transition hover:text-[#292929] disabled:opacity-50">×</button>
+        onClick={onClose} className="absolute right-0 top-0 grid size-11 place-items-center text-2xl leading-none text-[#777] transition enabled:hover:text-[#292929] disabled:cursor-not-allowed disabled:opacity-50">×</button>
     </div>
     <p className="mx-auto mt-3 max-w-sm text-center text-sm leading-6 text-[#666]">
       {sending ? "Sending your verification code…" : phoneEnding ? <>Enter the 6-digit code sent to <span className="font-medium text-[#292929]">••••••{phoneEnding}</span> to continue checkout.</> :
         "Enter the 6-digit code sent to your phone to continue checkout."}
     </p>
     <form className="mt-7" onSubmit={(event) => { event.preventDefault(); if (!busy && /^\d{6}$/.test(code)) onVerify(code); }}>
-      <div className="mx-auto flex max-w-[280px] justify-center gap-2" aria-label="Six-digit verification code">
+      <div className="mx-auto grid max-w-[304px] grid-cols-6 gap-1.5 sm:gap-2" aria-label="Six-digit verification code">
         {digits.map((digit, index) => <input key={index} ref={(node) => { inputs.current[index] = node; }}
           aria-label={`Verification digit ${index + 1}`} name={index === 0 ? "code" : undefined}
           autoComplete={index === 0 ? "one-time-code" : "off"} inputMode="numeric" pattern="[0-9]*" maxLength={6}
@@ -517,20 +519,20 @@ function CheckoutOtpDialog({ phoneEnding, error, sending, verifying, onClose, on
             if (event.key === "ArrowRight" && index < 5) inputs.current[index + 1]?.focus();
           }}
           onPaste={(event) => { event.preventDefault(); updateDigit(index, event.clipboardData.getData("text")); }}
-          className={`size-10 rounded-lg border bg-white text-center text-lg font-semibold outline-none transition focus:border-[#e55324] focus:ring-2 focus:ring-[#e55324]/15 disabled:bg-[#f7f5f3] sm:size-11 ${error ? "border-[#c83d2b]" : "border-[#e4e0dc]"}`} />)}
+          className={`h-11 w-full min-w-0 rounded-lg border bg-white text-center text-lg font-semibold outline-none transition focus:border-[#e55324] focus:ring-2 focus:ring-[#e55324]/15 disabled:bg-[#f7f5f3] ${error ? "border-[#c83d2b]" : "border-[#e4e0dc]"}`} />)}
       </div>
       {error && <p role="alert" className="mt-3 text-center text-sm text-[#a04433]">{error}</p>}
       <p className="mt-6 text-center text-sm text-[#666]">
         Didn’t receive a code? {phoneEnding && resendSeconds > 0
           ? <span className="font-medium text-[#888]">Resend in {`${String(Math.floor(resendSeconds / 60)).padStart(2, "0")}:${String(resendSeconds % 60).padStart(2, "0")}`}</span>
           : <button type="button" disabled={busy} onClick={() => { setDigits(["", "", "", "", "", ""]); setResendSeconds(CHECKOUT_OTP_RESEND_SECONDS); onResend(); }}
-            className="cursor-pointer font-semibold text-[#e55324] underline underline-offset-2 disabled:opacity-50">{phoneEnding ? "Resend code" : "Send code"}</button>}
+            className="font-semibold text-[#e55324] underline underline-offset-2 enabled:hover:text-[#af3b17] disabled:cursor-not-allowed disabled:opacity-50">{phoneEnding ? "Resend code" : "Send code"}</button>}
       </p>
-      <button type="submit" disabled={busy || code.length !== 6} className={`mt-5 ${primary} rounded-full`}>
+      <button type="submit" disabled={busy || code.length !== 6} className={`mt-5 ${primary} rounded-full text-sm`}>
         {verifying ? "Verifying…" : "Verify & Continue"}
       </button>
       <button type="button" disabled={busy} onClick={onClose}
-        className="mt-3 w-full cursor-pointer text-center text-sm text-[#666] underline underline-offset-2 transition hover:text-[#e55324] disabled:opacity-50">
+        className="mt-1 min-h-11 w-full text-center text-sm text-[#666] underline underline-offset-2 transition enabled:hover:text-[#e55324] disabled:cursor-not-allowed disabled:opacity-50">
         Change phone number
       </button>
     </form>
@@ -549,7 +551,7 @@ function Select({ label, children, value, onChange, ...props }: {
 }) {
   return <label className="grid gap-1.5 text-sm font-medium">
     <span>{label}{props.required && <span className="text-red-600"> *</span>}</span>
-    <select className={control} value={value} onChange={(event) => onChange(event.target.value)} {...props}>{children}</select>
+    <select className={`${control} enabled:cursor-pointer disabled:cursor-not-allowed`} value={value} onChange={(event) => onChange(event.target.value)} {...props}>{children}</select>
   </label>;
 }
 
@@ -561,7 +563,7 @@ function TextArea({ label, className, required, ...props }: { label: string } & 
 }
 
 function TotalRow({ label, value, total }: { label: string; value: string; total?: boolean }) {
-  return <div className={`flex justify-between gap-4 py-1 ${total ? "mt-2 border-t border-dashed border-[#ddd] pt-3 font-semibold" : "text-[#666]"}`}>
-    <dt>{label}</dt><dd>{value}</dd>
+  return <div className={`flex justify-between gap-4 py-1 ${total ? "mt-2 border-t border-dashed border-[#ddd] pt-3 text-xl/5 font-semibold" : "text-[#666]"}`}>
+    <dt>{label}</dt><dd className={`min-w-0 text-right wrap-anywhere ${total ? "" : "text-lg/5"}`}>{value}</dd>
   </div>;
 }

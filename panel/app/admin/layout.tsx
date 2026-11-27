@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import AdminShell from "@/components/admin/AdminShell";
 import { AdminProviders } from "@/components/admin/AdminProviders";
+import { AdminLoadingSkeleton } from "@/components/admin/shared/AdminLoadingSkeleton";
 import { auth } from "@/auth";
 import { isStaffRole } from "@/lib/rbac/roles";
 
@@ -16,8 +17,8 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
     <Suspense
       fallback={
-        <div className="grid min-h-screen place-items-center bg-canvas font-sans text-sm text-gray-500">
-          Loading your workspace…
+        <div className="mx-auto min-h-screen w-full max-w-[1600px] px-3 py-5 sm:px-5 sm:py-6 lg:px-8">
+          <AdminLoadingSkeleton label="Loading your workspace" />
         </div>
       }
     >

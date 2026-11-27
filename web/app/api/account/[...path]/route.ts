@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { forwardApiContext, forwardRetryAfter, storeApiDevice } from "@/lib/backend-context";
 
 const accessCookie = "nestt_customer_access";
 const refreshCookie = "nestt_customer_refresh";
@@ -82,13 +83,15 @@ function storeSession(
   return response;
 }
 
-function backendFetch(backend: string, path: string, method: string, body?: string, token?: string) {
+async function backendFetch(request: NextRequest, backend: string, path: string, method: string, body?: string, token?: string) {
   const headers = new Headers({ Accept: "application/json" });
   if (body !== undefined) headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  return fetch(`${backend}${path}`, {
-    method, headers, body, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(10_000),
+  const upstream = await fetch(`${backend}${path}`, {
+    method, headers: await forwardApiContext(request.headers, headers), body, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(10_000),
   });
+  await storeApiDevice(upstream);
+  return upstream;
 }
 
 async function readBody(request: NextRequest) {
@@ -127,14 +130,16 @@ async function upstreamError(response: Response, linkVerification = false, servi
   const status = linkVerification && response.status === 401 && message === "Invalid or expired code"
     ? 400
     : response.status;
-  return json({ message }, status);
+  const result = json({ message }, status);
+  forwardRetryAfter(response, result.headers);
+  return result;
 }
 
 async function sessionAction(request: NextRequest, backend: string, access?: string) {
   const refresh = request.cookies.get(refreshCookie)?.value;
   if (request.method === "DELETE") {
     if (refresh) {
-      const response = await backendFetch(backend, "/auth/logout", "POST", JSON.stringify({ refreshToken: refresh }));
+      const response = await backendFetch(request, backend, "/auth/logout", "POST", JSON.stringify({ refreshToken: refresh }));
       if (!response.ok && response.status !== 401) return upstreamError(response);
     }
     return clearSession(request, json({ success: true }));
@@ -142,11 +147,11 @@ async function sessionAction(request: NextRequest, backend: string, access?: str
   if (!refresh) return clearSession(request, json({ message: "Sign in to continue." }, 401));
   // A nearby request may have refreshed this session while this tab waited.
   if (access) {
-    const current = await backendFetch(backend, "/auth/me", "GET", undefined, access);
+    const current = await backendFetch(request, backend, "/auth/me", "GET", undefined, access);
     if (current.ok) return json({ success: true });
     if (current.status !== 401) return upstreamError(current);
   }
-  const response = await backendFetch(backend, "/auth/token/refresh", "POST", JSON.stringify({ refreshToken: refresh }));
+  const response = await backendFetch(request, backend, "/auth/token/refresh", "POST", JSON.stringify({ refreshToken: refresh }));
   if (response.status === 401) return clearSession(request, json({ message: "Sign in to continue." }, 401));
   if (!response.ok) return upstreamError(response);
   return storeSession(request, await response.json());
@@ -195,7 +200,7 @@ async function handle(request: NextRequest, { params }: { params: Promise<{ path
 
     const target = routePath.replace(route.path, route.upstream);
     const query = target === "/orders" && request.method === "GET" ? request.nextUrl.search : "";
-    const response = await backendFetch(backend, target + query, request.method, body, route.public ? undefined : access);
+    const response = await backendFetch(request, backend, target + query, request.method, body, route.public ? undefined : access);
     if (!response.ok) return await upstreamError(
       response,
       /^link\/.+\/verify$/.test(routePath),

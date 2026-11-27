@@ -13,6 +13,7 @@ export type RoutePermission = {
 
 const id = "[0-9a-f-]{36}";
 const slug = "[a-z0-9-]{1,255}";
+const modelUploadBodyLimit = 20 * 1024 * 1024 + 64 * 1024;
 
 // Default deny: only explicitly listed backend routes can pass through the BFF.
 export const routePermissions: readonly RoutePermission[] = [
@@ -38,6 +39,8 @@ export const routePermissions: readonly RoutePermission[] = [
   { method: "GET", path: /^admin\/access\/roles\/(SUPER_ADMIN|ADMIN|MANAGER|SUPPORT)\/audit$/, permission: "settings:read" },
   { method: "PUT", path: /^admin\/access\/roles\/(ADMIN|MANAGER|SUPPORT)\/permissions$/, permission: "settings:update" },
 
+  { method: "GET", path: /^admin\/media$/, permission: "website:read" },
+  { method: "DELETE", path: new RegExp(`^admin/media/${id}$`, "i"), permission: "website:delete" },
   { method: "POST", path: /^admin\/media\/images$/, permission: "website:create", bodyLimit: 10 * 1024 * 1024 + 64 * 1024, timeoutMs: 120_000 },
   { method: "POST", path: /^admin\/media\/videos$/, permission: "website:create" },
   { method: "PUT", path: new RegExp(`^admin/media/videos/${id}/chunks/\\d+$`), permission: "website:create", timeoutMs: 120_000 },
@@ -62,11 +65,30 @@ export const routePermissions: readonly RoutePermission[] = [
   { method: "POST", path: /^admin\/inventory\/adjustments$/, permission: "inventory:update" },
   { method: "PATCH", path: new RegExp(`^admin/inventory/variants/${id}/threshold$`), permission: "inventory:update" },
 
+  { method: "GET", path: /^admin\/catalog-products$/, permission: "products:read" },
+  { method: "GET", path: /^admin\/(collections|bundles|bundle-categories)$/, permission: "products:read" },
+  { method: "POST", path: /^admin\/(collections|bundles|bundle-categories)$/, permission: "products:create" },
+  { method: "GET", path: new RegExp(`^admin/(collections|bundles|bundle-categories)/(${id}|slug/${slug})$`), permission: "products:read" },
+  { method: "PATCH", path: new RegExp(`^admin/(collections|bundles|bundle-categories)/${id}$`), permission: "products:update" },
+  { method: "DELETE", path: new RegExp(`^admin/(collections|bundles|bundle-categories)/${id}$`), permission: "products:delete" },
+  { method: "PATCH", path: new RegExp(`^admin/(collections|bundle-categories)/${id}/toggle$`), permission: "products:update" },
+  { method: "PATCH", path: new RegExp(`^admin/bundles/${id}/(toggle-(active|published|featured|sale)|restore)$`), permission: "products:update" },
+  { method: "DELETE", path: new RegExp(`^admin/bundles/${id}/permanent$`), permission: "products:delete" },
+  { method: "GET", path: new RegExp(`^admin/collections/${id}/(products|bundles|bundle-categories)$`), permission: "products:read" },
+  { method: "POST", path: new RegExp(`^admin/collections/${id}/(products|bundles|bundle-categories)$`), permission: "products:update" },
+  { method: "DELETE", path: new RegExp(`^admin/collections/${id}/(products|bundles|bundle-categories)/${id}$`), permission: "products:update" },
+  { method: "POST", path: new RegExp(`^admin/bundles/${id}/(items|media)$`), permission: "products:update" },
+  { method: "DELETE", path: new RegExp(`^admin/bundles/${id}/(items|media)/${id}$`), permission: "products:update" },
+
   { method: "GET", path: /^admin\/products$/, permission: "products:read" },
   { method: "POST", path: /^admin\/products$/, permission: "products:create" },
+  { method: "POST", path: new RegExp(`^admin/products/model-uploads/${id}$`), permission: "products:create", bodyLimit: modelUploadBodyLimit, timeoutMs: 120_000 },
+  { method: "PUT", path: new RegExp(`^admin/products/model-uploads/${id}$`), permission: "products:update", bodyLimit: modelUploadBodyLimit, timeoutMs: 120_000 },
   { method: "GET", path: new RegExp(`^admin/products/${id}$`), permission: "products:read" },
   { method: "PUT", path: new RegExp(`^admin/products/${id}$`), permission: "products:update" },
   { method: "DELETE", path: new RegExp(`^admin/products/${id}$`), permission: "products:delete" },
+  { method: "GET", path: new RegExp(`^admin/products/${id}/pairings$`), permission: "products:read" },
+  { method: "PUT", path: new RegExp(`^admin/products/${id}/pairings$`), permission: "products:update" },
   { method: "GET", path: new RegExp(`^admin/products/${id}/variants$`), permission: "products:read" },
   { method: "POST", path: new RegExp(`^admin/products/${id}/variants$`), permission: "products:create" },
   { method: "GET", path: new RegExp(`^admin/products/${id}/variants/${id}$`), permission: "products:read" },
@@ -108,7 +130,13 @@ export const routePermissions: readonly RoutePermission[] = [
   { method: "DELETE", path: new RegExp(`^admin/delivery/(divisions|districts|thanas)/${id}$`), permission: "orders:update" },
 
   { method: "GET", path: /^admin\/orders$/, permission: "orders:read" },
+  { method: "GET", path: /^admin\/orders\/export$/, permission: "orders:export", timeoutMs: 120_000 },
   { method: "POST", path: /^admin\/orders$/, permission: "orders:create" },
+  { method: "POST", path: /^admin\/orders\/quote$/, permission: "orders:create" },
+  { method: "GET", path: /^admin\/orders\/offline$/, permission: "orders:read" },
+  { method: "POST", path: /^admin\/orders\/offline(?:\/quote)?$/, permission: "orders:create" },
+  { method: "GET", path: /^admin\/orders\/offline\/export$/, permission: "orders:export", timeoutMs: 120_000 },
+  { method: "GET", path: /^admin\/orders\/offline\/(products|delivery-areas)$/, permission: "orders:create" },
   { method: "GET", path: /^admin\/orders\/delivery-areas$/, permission: "orders:read" },
   { method: "PUT", path: /^admin\/orders\/delivery-areas$/, permission: "orders:update" },
   { method: "PATCH", path: new RegExp(`^admin/orders/delivery-areas/${id}$`), permission: "orders:update" },
@@ -116,6 +144,11 @@ export const routePermissions: readonly RoutePermission[] = [
   { method: "GET", path: /^admin\/orders\/delivery-zones$/, permission: "orders:read" },
   { method: "PUT", path: /^admin\/orders\/delivery-zones$/, permission: "orders:update" },
   { method: "GET", path: new RegExp(`^admin/orders/${id}$`), permission: "orders:read" },
+  { method: "PATCH", path: new RegExp(`^admin/orders/${id}$`), permission: "orders:update" },
+  { method: "DELETE", path: new RegExp(`^admin/orders/${id}$`), permission: "orders:delete" },
+  { method: "PATCH", path: new RegExp(`^admin/orders/${id}/courier$`), permission: "orders:update" },
+  { method: "GET", path: new RegExp(`^admin/orders/${id}/invoice$`), permission: "orders:download" },
+  { method: "POST", path: new RegExp(`^admin/orders/${id}/vendor-email$`), permission: "orders:update", timeoutMs: 30_000 },
   { method: "PATCH", path: new RegExp(`^admin/orders/${id}/status$`), permission: "orders:update" },
   { method: "PATCH", path: new RegExp(`^admin/orders/${id}/payment$`), permission: "orders:update" },
   { method: "POST", path: new RegExp(`^admin/orders/${id}/remarks$`), permission: "orders:update" },
@@ -127,6 +160,12 @@ export const routePermissions: readonly RoutePermission[] = [
   { method: "PUT", path: /^admin\/payment-config\/ssl$/, permission: "settings:update" },
 
   { method: "GET", path: /^admin\/blogs$/, permission: "website:read" },
+  { method: "GET", path: /^admin\/store-locations(?:\/district-options)?$/, permission: "website:read" },
+  { method: "POST", path: /^admin\/store-locations$/, permission: "website:create" },
+  { method: "PUT", path: new RegExp(`^admin/store-locations/${id}$`), permission: "website:update" },
+  { method: "DELETE", path: new RegExp(`^admin/store-locations/${id}$`), permission: "website:delete" },
+  { method: "GET", path: /^admin\/store-locations\/import\/(?:template|export)$/, permission: "website:read", timeoutMs: 120_000 },
+  { method: "POST", path: /^admin\/store-locations\/import\/(?:preview|apply)$/, permission: "website:create", bodyLimit: 11 * 1024 * 1024, timeoutMs: 120_000 },
   { method: "POST", path: /^admin\/blogs$/, permission: "website:create" },
   { method: "GET", path: new RegExp(`^admin/blogs/${slug}$`), permission: "website:read" },
   { method: "PUT", path: new RegExp(`^admin/blogs/${id}$`), permission: "website:update" },

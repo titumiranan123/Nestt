@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown, Ellipsis } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -129,7 +130,7 @@ export default function AdminSidebar({
               );
             }
             const children = item.children ?? [];
-            const useSecondary = item.featureKey === "seo" || item.featureKey === "report";
+            const useSecondary = item.featureKey === "seo" || item.featureKey === "report" || item.featureKey === "website";
             const hasActiveChild = children.some(
               (child) => child.href && pathname.startsWith(child.href),
             );
@@ -149,7 +150,7 @@ export default function AdminSidebar({
                 >
                   <AdminIcon name={item.icon ?? "grid"} />
                   <span className="min-w-0 flex-1">{item.title}</span>
-                  <AdminIcon name="chev-down" size={14} />
+                  <ChevronDown aria-hidden="true" size={14} strokeWidth={1.7} />
                 </button>
                 {expanded && (
                   <div className="ml-5 mb-1 grid gap-0.5 border-l border-dashed border-gray-200 py-1 pl-3">
@@ -157,11 +158,16 @@ export default function AdminSidebar({
                       if (!child.href) return null;
                       const childActive =
                         pathname === child.href ||
-                        pathname.startsWith(`${child.href}/`);
+                        (pathname.startsWith(`${child.href}/`) &&
+                          !children.some((entry) => entry.href !== child.href && entry.href?.startsWith(`${child.href}/`) && (pathname === entry.href || pathname.startsWith(`${entry.href}/`))));
                       const isReady = [
                         "/admin/orders",
+                        "/admin/offiline-sale",
                         "/admin/products",
                         "/admin/categories",
+                        "/admin/collections",
+                        "/admin/bundels",
+                        "/admin/bundels/categories",
                         "/admin/products/attributes",
                         "/admin/brands",
                         "/admin/customers",
@@ -174,6 +180,7 @@ export default function AdminSidebar({
                         "/admin/seo/page-seo",
                         "/admin/seo/robots",
                         "/admin/seo/sitemap",
+                        "/admin/website/store",
                         "/admin/settings/general",
                         "/admin/settings/shipping",
                         "/admin/location",
@@ -248,7 +255,7 @@ export default function AdminSidebar({
             className="rounded-md px-2 py-1 text-gray-400 transition hover:bg-gray-100 hover:text-brand"
             aria-label="Account options"
           >
-            <AdminIcon name="more" size={17} />
+            <Ellipsis aria-hidden="true" size={17} strokeWidth={1.7} />
           </button>
         </div>
       </aside>

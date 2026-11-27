@@ -7,15 +7,23 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Req,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { RoleEnum } from '@prisma/client';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
+import type { AuthRequest } from '../../common/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../../common/guards/permissions.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
+import { MODEL_LIMIT } from '../uploads/model-upload.js';
+import type { ModelMultipartFile } from '../uploads/model-upload.js';
+import { UploadsService } from '../uploads/uploads.service.js';
 import {
   createProductSchema,
   createProductVariantSchema,
@@ -29,12 +37,39 @@ import type {
   UpdateProductVariant,
 } from './dto/create-product.schemas.js';
 import { ProductsService } from './products.service.js';
+import { productPairingsSchema, type ProductPairingsInput } from './dto/product-pairings.schemas.js';
+import { InvalidatePublicCache } from '../../common/api-policy/public-cache.js';
+
+const ModelFile = FileInterceptor('file', { limits: { fileSize: MODEL_LIMIT + 1, fields: 0 } });
 
 @Controller('admin/products')
+@InvalidatePublicCache('catalog')
 @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
 @Roles(RoleEnum.ADMIN, RoleEnum.SUPER_ADMIN, RoleEnum.MANAGER, RoleEnum.SUPPORT)
 export class ProductsCrudAdminController {
-  constructor(private readonly products: ProductsService) {}
+  constructor(private readonly products: ProductsService, private readonly uploads: UploadsService) {}
+
+  @Post('model-uploads/:id')
+  @RequirePermissions('products:create')
+  @UseInterceptors(ModelFile)
+  uploadNewProductModel(
+    @Req() request: AuthRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file?: ModelMultipartFile,
+  ) {
+    return this.uploads.uploadModel(request.authUserId, id, file);
+  }
+
+  @Put('model-uploads/:id')
+  @RequirePermissions('products:update')
+  @UseInterceptors(ModelFile)
+  uploadEditedProductModel(
+    @Req() request: AuthRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file?: ModelMultipartFile,
+  ) {
+    return this.uploads.uploadModel(request.authUserId, id, file);
+  }
 
   @Get()
   @RequirePermissions('products:read')
@@ -46,6 +81,21 @@ export class ProductsCrudAdminController {
   @RequirePermissions('products:create')
   create(@Body(new ZodValidationPipe(createProductSchema)) body: CreateProduct) {
     return this.products.createProduct(body);
+  }
+
+  @Get(':productId/pairings')
+  @RequirePermissions('products:read')
+  listPairings(@Param('productId', ParseUUIDPipe) productId: string) {
+    return this.products.listPairings(productId);
+  }
+
+  @Put(':productId/pairings')
+  @RequirePermissions('products:update')
+  updatePairings(
+    @Param('productId', ParseUUIDPipe) productId: string,
+    @Body(new ZodValidationPipe(productPairingsSchema)) body: ProductPairingsInput,
+  ) {
+    return this.products.updatePairings(productId, body.pairings);
   }
 
   @Get(':productId/variants')

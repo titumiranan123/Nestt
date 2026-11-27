@@ -22,8 +22,10 @@ import {
 } from './dto/category.schemas.js';
 import type { CreateCategory, UpdateCategory } from './dto/category.schemas.js';
 import { CategoriesService } from './categories.service.js';
+import { InvalidatePublicCache } from '../../common/api-policy/public-cache.js';
 
 @Controller('admin/categories')
+@InvalidatePublicCache('catalog')
 @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
 @Roles(RoleEnum.ADMIN, RoleEnum.SUPER_ADMIN, RoleEnum.MANAGER, RoleEnum.SUPPORT)
 export class CategoriesAdminController {

@@ -25,7 +25,7 @@ export function RoomARScreen({ onClose, products, initialDesign }: { onClose: ()
   const retryTracking = () => { resetARTracking(); setSceneKey((current) => current + 1); };
   const open3DPreview = () => {
     const product = selectedProduct ?? products.find((entry) => entry.placement === 'floor');
-    if (product) Linking.openURL(`${WEB_BASE_URL.replace(/\/$/, '')}/ar/${product.slug}`).catch(() => Alert.alert('Preview unavailable', 'Set a reachable website URL in src/config.ts.'));
+    if (product) Linking.openURL(`${WEB_BASE_URL.replace(/\/$/, '')}/ar?preview=${encodeURIComponent(product.slug)}`).catch(() => Alert.alert('Preview unavailable', 'Set a reachable website URL in src/config.ts.'));
   };
 
   const saveDesign = async (shouldShare: boolean) => {
@@ -33,15 +33,18 @@ export function RoomARScreen({ onClose, products, initialDesign }: { onClose: ()
     setSaving(true);
     try {
       const savedRoom = {
-        width: 5,
-        length: 4,
+        width: room.width,
+        length: room.length,
         items: room.items.map((item) => {
           const product = products.find((entry) => entry.id === item.productId);
           return { id: item.instanceId, ...(product?.variantId ? { productVariantId: product.variantId } : {}), slug: product?.slug, name: product?.name, x: item.position[0], y: item.position[1], z: item.position[2], rotation: item.rotationY };
         }),
       };
-      const screenshot = await navigatorRef.current?.arSceneNavigator.takeScreenshot(`nestt-room-${Date.now()}`, false) as { success?: boolean; url?: string; errorCode?: number } | undefined;
-      const screenshotTempPath = screenshot?.success ? screenshot.url : undefined;
+      let screenshotTempPath: string | undefined;
+      try {
+        const screenshot = await navigatorRef.current?.arSceneNavigator.takeScreenshot(`nestt-room-${Date.now()}`, false);
+        screenshotTempPath = screenshot?.success ? screenshot.url : undefined;
+      } catch { /* A layout can still be saved without a screenshot. */ }
       let imageSaved = Boolean(screenshotTempPath);
       let saved: LocalDesign;
       try {

@@ -1,11 +1,14 @@
+import type { ProductBadgeFlags } from "@/lib/catalog";
+
 export type OrderStatus =
   | "PENDING"
   | "CONFIRMED"
   | "PROCESSING"
   | "SHIPPED"
   | "DELIVERED"
-  | "CANCELLED";
-export type Product = {
+  | "CANCELLED"
+  | "RETURNED";
+export type Product = ProductBadgeFlags & {
   id: string;
   variantId: string;
   name: string;

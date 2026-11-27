@@ -6,6 +6,11 @@ export const VIDEO_LIMIT = 100 * 1024 * 1024;
 
 const name = z.string().trim().min(1).max(255);
 
+export const mediaListSchema = z.object({
+  kind: z.enum(['IMAGE', 'VIDEO']),
+  page: z.coerce.number().int().min(1).max(1_000_000).default(1),
+});
+
 export const imageUploadSchema = z.strictObject({
   id: z.uuid(),
   batchId: z.uuid(),
@@ -22,3 +27,4 @@ export const videoUploadSchema = z.strictObject({
 
 export type ImageUploadInput = z.infer<typeof imageUploadSchema>;
 export type VideoUploadInput = z.infer<typeof videoUploadSchema>;
+export type MediaListQuery = z.infer<typeof mediaListSchema>;

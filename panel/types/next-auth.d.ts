@@ -28,6 +28,7 @@ declare module "next-auth/jwt" {
     accessToken?: string;
     refreshToken?: string;
     accessTokenExpiresAt?: number;
+    refreshPending?: true;
     authError?: "RefreshTokenError";
   }
 }

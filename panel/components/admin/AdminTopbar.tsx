@@ -2,8 +2,7 @@
 
 import { useRef, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
-import { LogOut } from "lucide-react";
-import AdminIcon from "@/components/admin/AdminIcon";
+import { Bell, CalendarDays, ChevronDown, Command, LogOut, Menu, Search } from "lucide-react";
 import { confirmAction } from "@/lib/alert";
 
 export default function AdminTopbar({
@@ -37,29 +36,30 @@ export default function AdminTopbar({
         aria-label="Open navigation"
         onClick={onOpenSidebar}
       >
-        <AdminIcon name="menu" />
+        <Menu aria-hidden="true" size={18} strokeWidth={1.7} />
       </button>
-      <div className="flex h-10 w-full max-w-md items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-gray-400 focus-within:border-brand/40 focus-within:ring-2 focus-within:ring-brand/10">
-        <AdminIcon name="search" size={17} />
+      <div className="flex h-10 w-full min-w-0 max-w-md items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-gray-400 focus-within:border-brand/40 focus-within:ring-2 focus-within:ring-brand/10">
+        <Search aria-hidden="true" size={17} strokeWidth={1.7} />
         <input
           className="min-w-0 flex-1 border-0 bg-transparent text-sm text-gray-800 outline-none placeholder:text-gray-400"
           aria-label="Search"
           placeholder="Search orders, customers, products..."
         />
-        <kbd className="hidden rounded border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-[10px] text-gray-500 sm:block">
-          ⌘ K
+        <kbd className="hidden items-center gap-1 rounded border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-[10px] text-gray-500 sm:inline-flex">
+          <Command aria-hidden="true" size={10} strokeWidth={1.7} />
+          <span className="sr-only">Command + </span>K
         </kbd>
       </div>
       <div className="ml-auto flex items-center gap-2 sm:gap-4">
         <div className="hidden items-center gap-2 text-sm font-medium text-gray-500 md:flex">
-          <AdminIcon name="calendar" size={15} />
+          <CalendarDays aria-hidden="true" size={15} strokeWidth={1.7} />
           <span>Oct 28, 2026</span>
         </div>
         <button
           className="relative grid size-9 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-brand"
           aria-label="Notifications"
         >
-          <AdminIcon name="bell" size={19} />
+          <Bell aria-hidden="true" size={19} strokeWidth={1.7} />
           <i className="absolute right-2 top-2 size-1.5 rounded-full border border-white bg-accent" />
         </button>
         <div className="hidden h-7 w-px bg-gray-200 sm:block" />
@@ -82,10 +82,11 @@ export default function AdminTopbar({
                 {role}
               </small>
             </span>
-            <AdminIcon
+            <ChevronDown
+              aria-hidden="true"
               className="hidden text-gray-400 sm:inline"
-              name="chev-down"
               size={14}
+              strokeWidth={1.7}
             />
           </button>
           {menuOpen ? (

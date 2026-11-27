@@ -12,13 +12,20 @@ import { SslCheckoutService } from './ssl-checkout.service.js';
 describe('Checkout phone OTP', () => {
   it('scopes OTP to the checkout payload and customer and enforces resend cooldown', async () => {
     const otp = { assertPhoneDelivery: vi.fn(), enforceLimit: vi.fn(), sendChallenge: vi.fn(), hash: vi.fn(() => 'hash') };
-    const redis = { hitLimit: vi.fn().mockResolvedValue(true), consumeChallenge: vi.fn().mockResolvedValue(null) };
+    const redis = {
+      reserveCooldown: vi.fn().mockResolvedValue(0),
+      releaseCooldown: vi.fn(),
+      consumeChallenge: vi.fn().mockResolvedValue(null),
+    };
     const service = new CheckoutPhoneService(otp as unknown as OtpService, redis as unknown as RedisAuthStore);
     const phone = '+8801712345678';
     await expect(service.request('buyer', 'fingerprint', phone, 'local')).resolves.toEqual({ phoneEnding: '5678' });
     expect(otp.sendChallenge).toHaveBeenCalledWith('CHECKOUT_PHONE', 'fingerprint', 'buyer', phone);
-    redis.hitLimit.mockResolvedValueOnce(false);
-    await expect(service.request('buyer', 'fingerprint', phone, 'local')).rejects.toThrow('Wait 45 seconds');
+    redis.reserveCooldown.mockResolvedValueOnce(23);
+    await expect(service.request('buyer', 'fingerprint', phone, 'local')).rejects.toMatchObject({ status: 429, retryAfter: 23 });
+    otp.sendChallenge.mockRejectedValueOnce(new Error('Delivery failed'));
+    await expect(service.request('buyer', 'fingerprint', phone, 'local')).rejects.toThrow('Delivery failed');
+    expect(redis.releaseCooldown).toHaveBeenCalledWith('checkout-phone:cooldown:hash', redis.reserveCooldown.mock.lastCall?.[1]);
     await expect(service.verify('buyer', 'other-fingerprint', phone, '123456', 'local')).rejects.toThrow('Invalid or expired');
     redis.consumeChallenge.mockResolvedValueOnce({ id: 'issued' });
     await service.verify('buyer', 'fingerprint', phone, '123456', 'local');

@@ -25,7 +25,7 @@ export function OrdersPage() {
   const matchesTab = (status: string, value: string) =>
     value === "all" ||
     (value === "progress"
-      ? !["DELIVERED", "CANCELLED"].includes(status)
+      ? !["DELIVERED", "CANCELLED", "RETURNED"].includes(status)
       : status === value);
   const filtered = state.orders.filter(
     (o) =>

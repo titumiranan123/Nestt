@@ -1,8 +1,17 @@
-import { ShoppingBag, Timer, CreditCard, TrendingUp } from "lucide-react";
+import { orderSurface } from "./orderUi";
+import { OrderStatValueSkeleton } from "./OrdersSkeleton";
 
-const card = "rounded-lg border border-gray-200 bg-white";
-
-export function OrderStatsGrid({ stats }: { stats: Array<[string, string, string]> }) {
-  const icons = [ShoppingBag, Timer, CreditCard, TrendingUp];
-  return <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{stats.map(([label, value, note], index) => { const Icon = icons[index]; const accent = index > 1; return <article className={`${card} border-t-[3px] ${accent ? "border-t-accent" : "border-t-brand"} p-4 sm:p-5`} key={label}><div className="flex items-center justify-between"><p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{label}</p><span className={`grid size-9 place-items-center rounded-xl ${accent ? "bg-orange-50 text-accent" : "bg-brand-soft text-brand"}`}><Icon aria-hidden="true" size={17} strokeWidth={1.8}/></span></div><p className={`mt-2 text-2xl font-bold ${accent ? "text-accent" : "text-brand-dark"}`}>{value}</p><p className="mt-1 text-xs text-gray-500">{note}</p></article>; })}</section>;
+export function OrderStatsGrid({ stats, isLoading }: { stats: Array<[string, string]>; isLoading: boolean }) {
+  return (
+    <section aria-label="Order metrics" className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      {stats.map(([label, value]) => (
+        <article className={`${orderSurface} min-w-0 p-5`} key={label}>
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{label}</p>
+          {isLoading ? <OrderStatValueSkeleton /> : (
+            <p className="mt-2 text-2xl font-bold text-gray-950 tabular-nums wrap-anywhere">{value}</p>
+          )}
+        </article>
+      ))}
+    </section>
+  );
 }

@@ -67,6 +67,10 @@ export class CategoriesService {
     }
   }
 
+  reorder(id: string, targetId: string, position: 'before' | 'after') {
+    return this.repository.reorder(id, targetId, position);
+  }
+
   async remove(id: string) {
     const current = await this.repository.findById(id);
     if (!current || current.deletedAt)

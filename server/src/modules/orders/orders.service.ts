@@ -208,8 +208,8 @@ export class OrdersService {
     return this.repository.saveCourier(id, input);
   }
 
-  deleteCancelledAdminOrder(id: string) {
-    return this.repository.deleteCancelledAdminOrder(id);
+  deleteAdminOrder(id: string) {
+    return this.repository.deleteAdminOrder(id);
   }
 
   async createAdmin(actorId: string, input: CreateAdminOrder) {

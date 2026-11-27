@@ -35,5 +35,6 @@ export function useCategoryActions() {
     onSuccess: refresh,
     meta: { successMessage: "Category visibility updated." },
   });
-  return { save, remove, publish };
+  const reorder = useMutation({ mutationFn: categoriesApi.reorder, onSuccess: refresh });
+  return { save, remove, publish, reorder };
 }

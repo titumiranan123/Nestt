@@ -11,7 +11,7 @@ import {
   Pencil,
   Plus,
 } from "lucide-react";
-import ImageUploader from "@/components/admin/catalog-groups/ImageUploader";
+import ImageUploader from "@/components/admin/shared/ImageUploader";
 import { generateSlug } from "@/features/catalog-groups/slug";
 import { usePatchData, usePostData } from "@/features/catalog-groups/hooks";
 

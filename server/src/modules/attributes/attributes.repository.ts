@@ -61,7 +61,12 @@ export class AttributesRepository {
   }
 
   create(data: Prisma.AttributeCreateInput) {
-    return this.db.attribute.create({ data });
+    if (data.sortOrder !== undefined) return this.db.attribute.create({ data });
+    return this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(51422874)`;
+      const { _max } = await tx.attribute.aggregate({ where: { deletedAt: null }, _max: { sortOrder: true } });
+      return tx.attribute.create({ data: { ...data, sortOrder: (_max.sortOrder ?? -1) + 1 } });
+    });
   }
 
   update(id: string, data: Prisma.AttributeUpdateInput) {

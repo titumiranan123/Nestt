@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, Box, Layers3, SlidersHorizontal, Tag } from "lucide-react";
 import CatalogFilters from "@/components/admin/catalog/CatalogFilters";
 import CatalogFormDrawer from "@/components/admin/catalog/CatalogFormDrawer";
@@ -14,6 +14,7 @@ import CategoryCatalogManager from "@/components/admin/catalog/CategoryCatalogMa
 import { confirmAdminAction, showAdminNotice } from "@/lib/admin-swal";
 import { demoAttributes, demoBrands, demoCategories, demoProducts, type CatalogRecord } from "@/lib/catalog-demo-data";
 import { brandApi, type BrandInput } from "@/lib/api/admin-tools";
+import { useCatalogPermissions } from "@/features/catalog-groups/hooks";
 import { getErrorMessage } from "@/lib/api/errors";
 
 type CatalogKind = "products" | "categories" | "attributes" | "brands";
@@ -44,6 +45,8 @@ export default function CatalogManager({ kind }: { kind: CatalogKind }) {
 
 function DemoCatalogManager({ kind }: { kind: Exclude<CatalogKind, "categories"> }) {
   const queryClient = useQueryClient();
+  const permissions = useCatalogPermissions();
+  const reorder = useMutation({ mutationFn: ({ id, targetId, position }: { id: string; targetId: string; position: "before" | "after" }) => brandApi.reorder(id, targetId, position), onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "brands"] }) });
   const brandQuery = useQuery({ queryKey: ["admin", "brands"], queryFn: ({ signal }) => brandApi.list(signal), enabled: kind === "brands" });
   const [localRows, setLocalRows] = useState<CatalogRecord[]>(() => datasets[kind].map((row) => ({ ...row, options: row.options ? [...row.options] : [] })));
   const rows = kind === "brands" ? brandQuery.data ?? [] : localRows;
@@ -54,6 +57,11 @@ function DemoCatalogManager({ kind }: { kind: Exclude<CatalogKind, "categories">
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [uploadPending, setUploadPending] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [isLoadingEdit, setIsLoadingEdit] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const editRequest = useRef(0);
   const [editing, setEditing] = useState<CatalogRecord | null>(null);
   const [form, setForm] = useState<CatalogForm>(emptyForm);
   const [optionText, setOptionText] = useState("");
@@ -78,18 +86,41 @@ function DemoCatalogManager({ kind }: { kind: Exclude<CatalogKind, "categories">
   ];
 
   const setField = (key: keyof CatalogRecord, value: string | boolean | number) => setForm((current) => ({ ...current, [key]: value }));
-  const openCreate = () => { setEditing(null); setForm(emptyForm()); setOptionText(""); setDrawerOpen(true); };
-  const openEdit = (row: CatalogRecord) => { setEditing(row); setForm({ ...row }); setOptionText(row.options?.join(", ") ?? ""); setDrawerOpen(true); };
+  const openCreate = () => { editRequest.current++; setIsLoadingEdit(false); setLoadError(""); setEditing(null); setForm(emptyForm()); setOptionText(""); setDrawerOpen(true); };
+  const openEdit = async (row: CatalogRecord) => {
+    const requestId = ++editRequest.current;
+    setEditing(row);
+    setDrawerOpen(true);
+    setLoadError("");
+    if (kind !== "brands") { setForm({ ...row }); setOptionText(row.options?.join(", ") ?? ""); return; }
+    setIsLoadingEdit(true);
+    try {
+      const brands = await queryClient.fetchQuery({ queryKey: ["admin", "brands"], queryFn: ({ signal }) => brandApi.list(signal), staleTime: 0 });
+      const current = brands.find((brand) => brand.id === row.id);
+      if (!current) throw new Error("This brand is no longer available.");
+      if (requestId !== editRequest.current) return;
+      setEditing(current);
+      setForm({ ...current });
+      setOptionText(current.options?.join(", ") ?? "");
+    } catch (error) {
+      if (requestId === editRequest.current) setLoadError(getErrorMessage(error, "Could not load this brand."));
+    } finally {
+      if (requestId === editRequest.current) setIsLoadingEdit(false);
+    }
+  };
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (uploadPending || saving) return;
     if (editing && editing.isPublished !== form.isPublished && !await confirmVisibility(editing, form.isPublished)) return;
     const record = { ...form, name: form.name.trim(), slug: form.slug.trim() || makeSlug(form.name), createdAt: editing?.createdAt ?? new Date().toISOString(), options: kind === "attributes" ? optionText.split(",").map((value) => value.trim()).filter(Boolean) : form.options };
     if (kind === "brands") {
       const input: BrandInput = { name: record.name, slug: record.slug, description: record.description || null, logo: record.logo || null, verified: Boolean(record.verified), isPublished: record.isPublished, metaTitle: record.metaTitle || null, metaDescription: record.metaDescription || null, metaKeywords: record.metaKeywords ?? "" };
       try {
+        setSaving(true);
         if (editing) await brandApi.update(editing.id, input); else await brandApi.create(input);
         await queryClient.invalidateQueries({ queryKey: ["admin", "brands"] });
       } catch (error) { void showAdminNotice("Brand could not be saved", getErrorMessage(error), "error"); return; }
+      finally { setSaving(false); }
     } else if (editing) setLocalRows((current) => current.map((row) => row.id === editing.id ? { ...row, ...record, id: row.id } : row));
     else {
       const prefix = kind === "products" ? "PR" : kind === "attributes" ? "ATR" : "BR";
@@ -126,17 +157,18 @@ function DemoCatalogManager({ kind }: { kind: Exclude<CatalogKind, "categories">
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = `${kind}.csv`; anchor.click(); URL.revokeObjectURL(url);
   };
 
-  return <div className="animate-fade-up space-y-5">
+  return <div className={`animate-fade-up space-y-5 ${kind === "brands" ? "brand-page" : ""}`}>
+    {kind === "brands" && reorder.isError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{getErrorMessage(reorder.error, "Could not update brand order.")}</p>}
     {kind === "brands" && brandQuery.isError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{getErrorMessage(brandQuery.error)} <button onClick={() => void brandQuery.refetch()} className="ml-2 font-semibold underline">Retry</button></div>}
-    <CatalogHeader eyebrow={meta.eyebrow} title={meta.title} description={meta.description} singular={meta.singular} canCreate={kind !== "products"} onCreate={openCreate} onExport={exportRows}/>
+    <CatalogHeader eyebrow={meta.eyebrow} title={meta.title} description={meta.description} singular={meta.singular} canCreate={kind !== "products"} onCreate={openCreate} onExport={exportRows} plain={kind === "brands"}/>
     {kind === "products" && <CatalogStatsGrid stats={stats}/>}
     <section className="rounded-2xl border border-brand/10 bg-white p-3 sm:p-4">
       <CatalogFilters kind={kind} rows={rows} search={search} status={status} category={category} brand={brand} onSearch={(value) => { setSearch(value); setPage(1); }} onStatus={(value) => { setStatus(value); setPage(1); }} onCategory={(value) => { setCategory(value); setPage(1); }} onBrand={(value) => { setBrand(value); setPage(1); }} onReset={reset}/>
     </section>
     <section className="overflow-hidden rounded-2xl border border-brand/10 bg-white">
-      <CatalogTable kind={kind} rows={visible} selected={selected} onToggleSelected={toggleSelected} onToggleAll={toggleAll} onTogglePublished={togglePublished} onEdit={openEdit} onDelete={remove}/>
+      <CatalogTable kind={kind} canReorder={kind === "brands" && permissions.update && !reorder.isPending} onReorder={(row, target, position) => reorder.mutate({ id: row.id, targetId: target.id, position })} rows={visible} selected={selected} onToggleSelected={toggleSelected} onToggleAll={toggleAll} onTogglePublished={togglePublished} onEdit={openEdit} onDelete={remove}/>
       <CatalogPagination total={filtered.length} page={page} pageSize={pageSize} pageCount={pageCount} onPageChange={setPage}/>
     </section>
-    {kind !== "products" && <CatalogFormDrawer kind={kind} singular={meta.singular} open={drawerOpen} editing={editing} rows={rows} form={form} optionText={optionText} onOptionText={setOptionText} onChange={setField} onClose={() => setDrawerOpen(false)} onSubmit={save}/>}
+    {kind !== "products" && <CatalogFormDrawer kind={kind} singular={meta.singular} open={drawerOpen} editing={editing} rows={rows} form={form} optionText={optionText} onOptionText={setOptionText} onChange={setField} onClose={() => { if (!uploadPending && !saving) { editRequest.current++; setDrawerOpen(false); } }} onSubmit={save} onUploadPending={setUploadPending} isSaving={uploadPending || saving} isLoading={isLoadingEdit} loadError={loadError} onRetry={() => { if (editing) void openEdit(editing); }}/> }
   </div>;
 }

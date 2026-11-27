@@ -9,6 +9,7 @@ export function CatalogHeader({
   canCreate,
   onCreate,
   onExport,
+  plain = false,
 }: {
   eyebrow: string;
   title: string;
@@ -17,9 +18,10 @@ export function CatalogHeader({
   canCreate: boolean;
   onCreate: () => void;
   onExport: () => void;
+  plain?: boolean;
 }) {
   return (
-    <header className="mb-5 rounded-3xl border border-brand/10 bg-gradient-to-r from-brand-soft/60 via-white to-orange-50/50 px-5 py-5 sm:px-6 sm:py-6">
+    <header className={`mb-5 rounded-3xl border border-brand/10 px-5 py-5 sm:px-6 sm:py-6 ${plain ? "bg-white" : "bg-gradient-to-r from-brand-soft/60 via-white to-orange-50/50"}`}>
       <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           <div className="mb-2 flex items-center gap-1 text-xs font-semibold uppercase tracking-[0.18em] text-brand">

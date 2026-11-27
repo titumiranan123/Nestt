@@ -1,5 +1,9 @@
 import { apiClient } from "@/lib/api/client";
 
+export function mediaImageSrc(url: string) {
+  return url.startsWith("/media/") ? `/api/bff${url}` : url;
+}
+
 export const videoChunkSize = 5 * 1024 * 1024;
 export const videoMaxSize = 100 * 1024 * 1024;
 

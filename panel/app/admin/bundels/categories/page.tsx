@@ -2,7 +2,7 @@ import BundleCategoryManager from "@/components/admin/catalog-groups/BundleCateg
 
 export default function BundleCategoriesPage() {
   return (
-    <div>
+    <div className="brand-page">
       <header className="admin-page-header">
         <div>
           <h1 className="admin-page-title">Bundle Category</h1>

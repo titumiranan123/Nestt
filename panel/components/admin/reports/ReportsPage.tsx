@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { getReport, type ReportKind, type ReportPayload } from "@/features/reports/api";
 import { ColumnChart, DonutChart, RankedBars, TrendChart } from "./ReportCharts";
-const money = (amount: unknown) => `৳${Number(amount ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+const money = (amount: unknown) => `Tk. ${Number(amount ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 const dateLabel = (value?: string) => value ? new Date(value).toLocaleDateString() : "—";
 const fmtDate = (value?: string) => value ? new Date(value).toLocaleString() : "—";
 const inventoryStatusStyles: Record<string, string> = {

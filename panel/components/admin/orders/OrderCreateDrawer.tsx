@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { CreditCard, PackageSearch, Plus, ShoppingBag, Tag, Trash2, UserRound } from "lucide-react";
+import { CreditCard, Minus, PackageSearch, Plus, ShoppingBag, Tag, Trash2, UserRound } from "lucide-react";
 import { useDeferredValue, useRef, useState } from "react";
 import { deliveryQueries } from "@/features/delivery/hooks";
 import { ordersApi } from "@/features/orders/api";
@@ -53,8 +53,10 @@ export function OrderCreateForm({ onCreated }: { onCreated: (order: OrderRecord)
   const create = useCreateOrder();
   const request = useRef<{ signature: string; id: string } | null>(null);
   const [search, setSearch] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [categoryId, setCategoryId] = useState("");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [quantityDraft, setQuantityDraft] = useState<{ id: string; value: string } | null>(null);
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
   const [emergency, setEmergency] = useState("");
@@ -82,15 +84,12 @@ export function OrderCreateForm({ onCreated }: { onCreated: (order: OrderRecord)
         .filter((variant) => variant.status === "active")
         .map((variant) => ({ variant, name: `${product.name} · ${variant.name}`, categoryId: product.categoryId })),
     );
-  const visible = searchTerm || categoryId
-    ? catalog
-        .filter(
+  const visible = catalog.filter(
           ({ variant, name, categoryId: productCategoryId }) =>
             variant.stockQty > 0 &&
             (!categoryId || productCategoryId === categoryId) &&
             `${name} ${variant.sku}`.toLowerCase().includes(searchTerm),
-        )
-    : [];
+        );
   const cart = catalog.flatMap(({ variant, name }) =>
     quantities[variant.id] ? [{ variant, name, quantity: quantities[variant.id] }] : [],
   );
@@ -136,7 +135,7 @@ export function OrderCreateForm({ onCreated }: { onCreated: (order: OrderRecord)
 
   return (
     <form
-      className="grid min-w-0 grid-cols-1 items-start gap-4 font-normal text-slate-700 lg:grid-cols-2 xl:grid-cols-[minmax(320px,1.1fr)_minmax(320px,1fr)_minmax(320px,1.1fr)]"
+      className="grid min-w-0 grid-cols-1 items-start gap-4 font-normal text-slate-700 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,calc(31.25%_+_200px))_minmax(0,1fr)]"
       onSubmit={(event) => {
         event.preventDefault();
         if (!canSubmit) return;
@@ -318,58 +317,72 @@ export function OrderCreateForm({ onCreated }: { onCreated: (order: OrderRecord)
           <PackageSearch size={18} className="text-[#ff625c]" />
           Search products
         </h2>
-        <label className={`${orderLabel} mb-3`}>
-          Category
-          <select className={orderField} value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
-            <option value="">All categories</option>
-            {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-          </select>
-        </label>
-        <label className={orderLabel}>
-          <span className="sr-only">Search products</span>
-          <input
-            className={orderField}
-            type="search"
-            placeholder="Search products by name or SKU"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </label>
-        {products.error && (
-          <p role="alert" className="mt-3 text-sm text-red-700">
-            {getErrorMessage(products.error)}
-          </p>
-        )}
-        {(searchTerm || categoryId) && !visible.length && (
-          <p className="mt-3 text-sm text-gray-500">
-            {products.isPending ? "Loading products…" : "No products with stock found."}
-          </p>
-        )}
-        {visible.length > 0 && (
-          <ul className="mt-3 grid max-h-80 grid-cols-1 gap-2 overflow-auto">
-            {visible.map(({ variant, name }) => (
-              <li key={variant.id}>
-                <button
-                  className={`${orderButton} h-full w-full justify-between text-left !font-medium`}
-                  type="button"
-                  disabled={
-                    (quantities[variant.id] ?? 0) >= Math.min(99, variant.stockQty) ||
-                    (!quantities[variant.id] && cart.length >= 50)
-                  }
-                  onClick={() => quantity(variant.id, (quantities[variant.id] || 0) + 1)}
-                >
-                  <span className="min-w-0 wrap-anywhere">
-                    {name}
-                    <small className="mt-1 block text-xs font-normal text-slate-500">
-                      {formatMoney(variant.price)} · {variant.stockQty} in stock
-                    </small>
-                  </span>
-                  <Plus size={16} className="shrink-0" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="relative" onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false);
+        }} onKeyDown={(event) => {
+          if (event.key === "Escape" && searchOpen) {
+            event.preventDefault();
+            event.stopPropagation();
+            setSearchOpen(false);
+          }
+        }}>
+          <label className={`${orderLabel} mb-3`}>
+            Category
+            <select className={orderField} value={categoryId} onChange={(event) => {
+              const value = event.target.value;
+              setCategoryId(value);
+              setSearchOpen(Boolean(value || search.trim()));
+            }}>
+              <option value="">All categories</option>
+              {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+            </select>
+          </label>
+          <label className={orderLabel}>
+            <span className="sr-only">Search products</span>
+            <input
+              className={orderField}
+              type="search"
+              placeholder="Search products by name or SKU"
+              value={search}
+              aria-expanded={searchOpen && Boolean(search.trim() || categoryId)}
+              aria-controls="order-product-results"
+              onFocus={() => setSearchOpen(Boolean(search.trim() || categoryId))}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setSearchOpen(Boolean(event.target.value.trim() || categoryId));
+              }}
+              onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
+            />
+          </label>
+          {searchOpen && (search.trim() || categoryId) && (
+            <div id="order-product-results" className="absolute inset-x-0 top-full z-20 mt-2 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+              {products.error ? (
+                <p role="alert" className="p-3 text-sm text-red-700">{getErrorMessage(products.error)}</p>
+              ) : !visible.length ? (
+                <p className="p-3 text-sm text-slate-500">{products.isPending ? "Loading products…" : "No products with stock found."}</p>
+              ) : (
+                <ul className="remark-history-scroll grid max-h-80 grid-cols-1 gap-2 overflow-y-auto overscroll-contain pr-1">
+                  {visible.map(({ variant, name }) => (
+                    <li key={variant.id}>
+                      <button
+                        className="flex min-h-16 w-full cursor-pointer items-center gap-4 rounded-lg border border-slate-200 bg-white px-4 py-3 text-left transition hover:border-secondary/30 hover:bg-secondary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary disabled:cursor-not-allowed disabled:opacity-50"
+                        type="button"
+                        disabled={(quantities[variant.id] ?? 0) >= Math.min(99, variant.stockQty) || (!quantities[variant.id] && cart.length >= 50)}
+                        onClick={() => quantity(variant.id, (quantities[variant.id] || 0) + 1)}
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium leading-5 text-slate-800 wrap-anywhere">{name}</span>
+                          <span className="mt-1 block text-xs font-normal leading-4 text-slate-500">{formatMoney(variant.price)} · {variant.stockQty} in stock</span>
+                        </span>
+                        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary/10 text-secondary"><Plus size={16} aria-hidden="true" /></span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
         <div className="mt-5 border-t border-slate-100 pt-4">
           <h2 className={title}>
             <ShoppingBag size={18} className="text-[#ff625c]" />
@@ -392,19 +405,33 @@ export function OrderCreateForm({ onCreated }: { onCreated: (order: OrderRecord)
                     {variant.sku} · {formatMoney(variant.price)}
                   </p>
                 </div>
-                <label>
-                  <span className="sr-only">Quantity for {name}</span>
+                <div className="flex h-9 shrink-0 items-center overflow-hidden rounded-lg border border-slate-200 bg-white focus-within:border-secondary focus-within:ring-2 focus-within:ring-secondary/15">
+                  <button type="button" aria-label={`Decrease quantity for ${name}`} disabled={count <= 1} onClick={() => { setQuantityDraft(null); quantity(variant.id, count - 1); }} className="grid size-7 shrink-0 cursor-pointer place-items-center text-slate-500 hover:bg-secondary/5 hover:text-secondary disabled:cursor-not-allowed disabled:opacity-40">
+                    <Minus size={14} />
+                  </button>
                   <input
-                    className={`${orderField} w-18`}
-                    type="number"
-                    min={1}
-                    max={Math.min(99, variant.stockQty)}
-                    value={count}
+                    aria-label={`Quantity for ${name}`}
+                    className="h-full w-8 min-w-0 border-x border-slate-100 bg-transparent p-0 text-center text-sm font-normal tabular-nums text-slate-900 outline-none"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={2}
+                    value={quantityDraft?.id === variant.id ? quantityDraft.value : String(count)}
                     onChange={(event) => {
-                      if (event.target.value) quantity(variant.id, Number(event.target.value));
+                      const value = event.target.value;
+                      if (/^\d*$/.test(value)) setQuantityDraft({ id: variant.id, value });
                     }}
+                    onBlur={() => {
+                      if (quantityDraft?.id === variant.id && quantityDraft.value) {
+                        quantity(variant.id, Math.max(1, Number(quantityDraft.value)));
+                      }
+                      setQuantityDraft(null);
+                    }}
+                    onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }}
                   />
-                </label>
+                  <button type="button" aria-label={`Increase quantity for ${name}`} disabled={count >= Math.min(99, variant.stockQty)} onClick={() => { setQuantityDraft(null); quantity(variant.id, count + 1); }} className="grid size-7 shrink-0 cursor-pointer place-items-center text-slate-500 hover:bg-secondary/5 hover:text-secondary disabled:cursor-not-allowed disabled:opacity-40">
+                    <Plus size={14} />
+                  </button>
+                </div>
                 <strong className="text-sm font-semibold">{formatMoney(Number(variant.price) * count)}</strong>
                 <button
                   type="button"
@@ -455,7 +482,7 @@ export function OrderCreateForm({ onCreated }: { onCreated: (order: OrderRecord)
             <label className="flex items-center justify-between gap-2">
               <span>Manual discount</span>
               <input
-                className={`${orderField} w-24 text-right`}
+                className={`${orderField} !w-28 shrink-0 text-right`}
                 type="number"
                 min={0}
                 step="0.01"

@@ -11,7 +11,7 @@ import { getErrorMessage } from "@/lib/api/errors";
 import { confirmAdminAction } from "@/lib/admin-swal";
 import { AdminLoadingSkeleton } from "@/components/admin/shared/AdminLoadingSkeleton";
 
-const money = (value?: string | number | null) => value == null || value === "" ? "—" : new Intl.NumberFormat("en-BD", { style: "currency", currency: "BDT", maximumFractionDigits: 0 }).format(Number(value));
+const money = (value?: string | number | null) => value == null || value === "" ? "—" : `Tk. ${new Intl.NumberFormat("en-BD", { maximumFractionDigits: 0 }).format(Number(value))}`;
 
 export default function ProductManager() {
   const canCreate = usePermission("products:create");

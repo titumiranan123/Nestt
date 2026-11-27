@@ -19,6 +19,8 @@ import type { AuthRequest } from '../../common/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../../common/guards/permissions.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
+import { ApiPolicy } from '../../common/api-policy/api-policy.js';
+import { InvalidatePublicCache } from '../../common/api-policy/public-cache.js';
 import {
   bundleItemsSchema,
   bundleMediaSchema,
@@ -30,6 +32,7 @@ import {
   createBundleSchema,
   createCollectionSchema,
   updateBundleCategorySchema,
+  reorderBundleCategorySchema,
   updateBundleSchema,
   updateCollectionSchema,
 } from './catalog-groups.schemas.js';
@@ -311,6 +314,14 @@ export class BundlesAdminController {
 @Roles(...staffRoles)
 export class BundleCategoriesAdminController {
   constructor(private readonly service: CatalogGroupsService) {}
+
+  @Patch(':id/reorder')
+  @ApiPolicy('authenticated', 'order-write')
+  @InvalidatePublicCache('catalog')
+  @RequirePermissions('products:update')
+  reorder(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodValidationPipe(reorderBundleCategorySchema)) input: { targetId: string; position: 'before' | 'after' }) {
+    return this.service.reorderBundleCategory(id, input.targetId, input.position);
+  }
 
   @Get()
   @RequirePermissions('products:read')

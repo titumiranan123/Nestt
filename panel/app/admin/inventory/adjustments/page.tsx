@@ -1,5 +1,5 @@
-import { InventoryAdjustmentsPage } from "@/components/admin/inventory/InventoryAdjustmentsPage";
+import { redirect } from "next/navigation";
 
 export default function InventoryAdjustmentsRoute() {
-  return <InventoryAdjustmentsPage />;
+  redirect("/admin/inventory#movement-log");
 }

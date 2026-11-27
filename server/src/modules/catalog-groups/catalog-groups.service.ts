@@ -509,9 +509,30 @@ export class CatalogGroupsService {
 
   createBundleCategory(input: CreateBundleCategory) {
     return write(
-      this.db.bundleCategory.create({ data: input }),
+      input.sortOrder !== undefined ? this.db.bundleCategory.create({ data: input }) : this.db.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(51422875)`;
+        const { _max } = await tx.bundleCategory.aggregate({ _max: { sortOrder: true } });
+        return tx.bundleCategory.create({ data: { ...input, sortOrder: (_max.sortOrder ?? -1) + 1 } });
+      }),
       'Bundle category',
     );
+  }
+
+  async reorderBundleCategory(id: string, targetId: string, position: 'before' | 'after') {
+    return this.db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(51422875)`;
+      const categories = await tx.bundleCategory.findMany({ orderBy: [ordered, { name: 'asc' }, { id: 'asc' }], select: { id: true } });
+      const source = categories.findIndex((category) => category.id === id);
+      if (source < 0 || !categories.some((category) => category.id === targetId)) throw new NotFoundException('Bundle category not found.');
+      if (id === targetId) return { success: true };
+      const [moved] = categories.splice(source, 1);
+      const target = categories.findIndex((category) => category.id === targetId);
+      categories.splice(target + (position === 'after' ? 1 : 0), 0, moved);
+      for (const [sortOrder, category] of categories.entries()) {
+        await tx.bundleCategory.update({ where: { id: category.id }, data: { sortOrder } });
+      }
+      return { success: true };
+    });
   }
 
   updateBundleCategory(id: string, input: UpdateBundleCategory) {

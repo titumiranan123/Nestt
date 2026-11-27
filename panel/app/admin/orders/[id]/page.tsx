@@ -86,12 +86,6 @@ export default function OrderDetailsPage() {
         order.billingPostalCode,
       ].filter((item): item is string => !!item);
   const canEdit = canUpdate && ["PENDING", "CONFIRMED", "PROCESSING"].includes(order.status);
-  const deletable =
-    order.status === "CANCELLED" &&
-    order.orderSource !== "ONLINE" &&
-    ["UNPAID", "FAILED"].includes(order.paymentStatus) &&
-    !order.items.some((item) => item.stockReserved) &&
-    !order.payment?.transactions?.some((item) => item.status === "SUCCESS" || item.source === "SSL_COMMERZ");
 
   async function markPaid() {
     if (
@@ -105,10 +99,9 @@ export default function OrderDetailsPage() {
   async function deleteOrder() {
     if (
       remove.isPending ||
-      !deletable ||
       !(await confirmAdminAction(
         `Delete ${order.orderCode}?`,
-        "This permanently removes the cancelled order and its history.",
+        "This permanently removes the order, payment records and history. This does not issue a refund.",
       ))
     )
       return;
@@ -211,7 +204,7 @@ export default function OrderDetailsPage() {
               <button
                 type="button"
                 className={`${orderButton} border-red-200 text-red-700`}
-                disabled={!deletable || remove.isPending}
+                disabled={remove.isPending}
                 onClick={() => void deleteOrder()}
               >
                 <Trash2 size={16} />

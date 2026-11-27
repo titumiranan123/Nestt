@@ -237,7 +237,7 @@ export class OrdersAdminController {
   @HttpCode(204)
   @RequirePermissions('orders:delete')
   delete(@Param('id', ParseUUIDPipe) id: string) {
-    return this.orders.deleteCancelledAdminOrder(id);
+    return this.orders.deleteAdminOrder(id);
   }
 
   @Patch(':id/status')

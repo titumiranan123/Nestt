@@ -1,8 +1,9 @@
+import { AdminSkeletonBlock } from "@/components/admin/shared/AdminLoadingSkeleton";
 import { AlertTriangle, Boxes, CircleDollarSign, PackageCheck } from "lucide-react";
 import type { InventoryItem } from "@/features/inventory/types";
 import { needsReplenishment } from "@/features/inventory/utils";
 
-export function InventoryStatCards({ items }: { items?: InventoryItem[] }) {
+export function InventoryStatCards({ items, loading = false }: { items?: InventoryItem[]; loading?: boolean }) {
   const totalAvailable = items?.reduce((sum, item) => sum + item.available, 0);
   const stats = [
     { label: "Total Variants", value: items?.length, icon: Boxes, accent: false },

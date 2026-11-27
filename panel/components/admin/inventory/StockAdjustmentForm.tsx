@@ -7,9 +7,11 @@ import { adjustmentLabels, type AdjustmentType, type InventoryVariant } from "@/
 import { adjustmentDirection, MAX_INVENTORY_QUANTITY } from "@/features/inventory/utils";
 import { getErrorMessage } from "@/lib/api/errors";
 
-export function StockAdjustmentForm({ items, loading }: {
+export function StockAdjustmentForm({ items, loading, onSuccess, onPendingChange }: {
   items?: InventoryVariant[];
   loading: boolean;
+  onSuccess?: () => void;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const movement = useRecordAdjustment();
   const attempt = useRef<{ id: string; signature: string } | null>(null);
@@ -34,15 +36,19 @@ export function StockAdjustmentForm({ items, loading }: {
     const signature = JSON.stringify(input);
     if (attempt.current?.signature !== signature) attempt.current = { id: crypto.randomUUID(), signature };
 
+    onPendingChange?.(true);
     try {
       await movement.mutateAsync({ id: attempt.current.id, ...input });
     } catch {
       return;
+    } finally {
+      onPendingChange?.(false);
     }
 
     attempt.current = null;
     setQuantity("1");
     setReason("");
+    onSuccess?.();
   };
 
   return <section className="h-fit rounded-2xl border border-brand/10 bg-white shadow-sm xl:sticky xl:top-5">

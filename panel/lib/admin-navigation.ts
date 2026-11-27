@@ -17,18 +17,19 @@ export const sidebarMenu: AdminNavItem[] = [
   { title: "Offline Sale (POS)", icon: "store", featureKey: "order", children: [{ title: "Offline Sale", href: "/admin/offiline-sale", requiredPermission: "all-orders:read" }] },
   { title: "Products", icon: "box", featureKey: "product", children: [
     { title: "All Products", href: "/admin/products", requiredPermission: "product:read" },
-    { title: "Collections", href: "/admin/collections", requiredPermission: "products:read" },
-    { title: "Bundles", href: "/admin/bundels", requiredPermission: "products:read" },
-    { title: "Bundle Categories", href: "/admin/bundels/categories", requiredPermission: "products:read" },
     { title: "Category List", href: "/admin/categories", requiredPermission: "category:read" },
     { title: "Attributes", href: "/admin/products/attributes", requiredPermission: "attribute:read" },
     { title: "Brands", href: "/admin/brands", requiredPermission: "brand:read" },
     { title: "Reviews", href: "/admin/products/reviews", featureKey: "review", requiredPermission: "review:read" },
     { title: "Questions", href: "/admin/products/questions", featureKey: "review", requiredPermission: "review:read" },
   ] },
+  { title: "Collections & Bundles", icon: "layers", featureKey: "product", children: [
+    { title: "Collections", href: "/admin/collections", requiredPermission: "products:read" },
+    { title: "Bundles", href: "/admin/bundels", requiredPermission: "products:read" },
+    { title: "Bundle Categories", href: "/admin/bundels/categories", requiredPermission: "products:read" },
+  ] },
   { title: "Inventory", icon: "layers", featureKey: "stock", children: [
     { title: "Stock Management", href: "/admin/inventory", requiredPermission: "stock:read" },
-    { title: "Stock Adjustment", href: "/admin/inventory/adjustments", requiredPermission: "stock:adjust" },
     { title: "Low Stock Alerts", href: "/admin/inventory/low-stock", requiredPermission: "stock:read" },
   ] },
   { title: "Media", icon: "upload", featureKey: "media-tools", children: [

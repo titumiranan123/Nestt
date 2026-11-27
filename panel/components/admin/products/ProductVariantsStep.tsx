@@ -33,8 +33,8 @@ export function ProductVariantsStep({ variants, attributes, setVariants }: { var
           <TextField label="Slug" value={variant.slug ?? ""} onChange={(next) => update(index, { slug: next })} placeholder="Auto-generated if blank" />
           <TextField label="SKU" value={variant.sku} onChange={(next) => update(index, { sku: next })} placeholder="Unique SKU" required />
           <TextField label="Barcode" value={variant.barcode ?? ""} onChange={(next) => update(index, { barcode: next || null })} placeholder="Optional barcode" />
-          <TextField label="Price (BDT)" type="number" min="0" step="0.01" value={variant.price} onChange={(next) => update(index, { price: Number(next) || 0 })} required />
-          <TextField label="Cost price (BDT)" type="number" min="0" step="0.01" value={variant.costPrice ?? ""} onChange={(next) => update(index, { costPrice: next === "" ? null : Number(next) })} />
+          <TextField label="Price (Tk.)" type="number" min="0" step="0.01" value={variant.price} onChange={(next) => update(index, { price: Number(next) || 0 })} required />
+          <TextField label="Cost price (Tk.)" type="number" min="0" step="0.01" value={variant.costPrice ?? ""} onChange={(next) => update(index, { costPrice: next === "" ? null : Number(next) })} />
           <TextField label="Stock quantity" type="number" min="0" step="1" value={variant.stockQty ?? 0} onChange={(next) => update(index, { stockQty: Math.max(0, Number(next) || 0) })} />
           <TextField label="Low stock alert quantity" type="number" min="0" step="1" value={variant.lowStockAlertQty ?? 5} onChange={(next) => update(index, { lowStockAlertQty: Math.max(0, Number(next) || 0) })} />
           <TextField label="Sort order" type="number" min="0" step="1" value={variant.sortOrder ?? index} onChange={(next) => update(index, { sortOrder: Math.max(0, Number(next) || 0) })} />

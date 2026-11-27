@@ -7,7 +7,7 @@ import { catalogImageSrc } from "@/features/catalog-groups/api";
 import { useCatalogPermissions } from "@/features/catalog-groups/hooks";
 import { toastError } from "@/lib/alert";
 import { getErrorMessage } from "@/lib/api/errors";
-import { imageFileTypes, uploadCatalogImage } from "./ImageUploader";
+import { imageFileTypes, uploadCatalogImage } from "@/components/admin/shared/ImageUploader";
 
 export type BundleImage = {
   url: string;

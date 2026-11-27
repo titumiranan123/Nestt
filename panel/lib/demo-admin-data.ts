@@ -41,4 +41,4 @@ export const demoOrders: DemoOrder[] = orderSeed.map((row) => ({
   ],
 }));
 
-export const money = (amount: number) => `৳${amount.toLocaleString("en-BD")}`;
+export const money = (amount: number) => `Tk. ${amount.toLocaleString("en-BD")}`;

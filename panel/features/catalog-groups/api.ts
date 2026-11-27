@@ -23,9 +23,7 @@ export function catalogRequest<T>(
   });
 }
 
-export function catalogImageSrc(url: string) {
-  return url.startsWith("/media/") ? `/api/bff${url}` : url;
-}
+export { mediaImageSrc as catalogImageSrc } from "@/features/media/api";
 
 export type BundleCategoryOption = {
   id: string;

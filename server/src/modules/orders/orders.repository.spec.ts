@@ -209,6 +209,22 @@ describe('OrdersRepository checkout', () => {
 });
 
 describe('OrdersRepository order lifecycle', () => {
+  it.each(['PROCESSING', 'DELIVERED', 'CANCELLED'])('deletes %s orders and releases only unfulfilled stock', async (status) => {
+    const item = { id: itemId, variantId, quantity: 2, stockReserved: true };
+    const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      order: { findUnique: vi.fn().mockResolvedValue({ status, items: [item] }), delete: vi.fn() },
+      orderItem: { updateMany: vi.fn() },
+      orderReturn: { deleteMany: vi.fn() },
+      refund: { deleteMany: vi.fn() },
+    };
+    const repository = new OrdersRepository({ $transaction: (run: (client: typeof tx) => unknown) => run(tx) } as unknown as PrismaService);
+    await repository.deleteAdminOrder('order-1');
+    expect(tx.orderReturn.deleteMany).toHaveBeenCalledWith({ where: { orderId: 'order-1' } });
+    expect(tx.refund.deleteMany).toHaveBeenCalledWith({ where: { orderId: 'order-1' } });
+    expect(tx.order.delete).toHaveBeenCalledWith({ where: { id: 'order-1' } });
+    expect(tx.orderItem.updateMany).toHaveBeenCalledTimes(status === 'PROCESSING' ? 1 : 0);
+  });
   it('lists the customer order page and returns only public history for a customer detail', async () => {
     const findMany = vi.fn().mockResolvedValue([{ id: 'order-1' }]);
     const count = vi.fn().mockResolvedValue(1);

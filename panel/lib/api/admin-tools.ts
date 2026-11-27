@@ -12,6 +12,7 @@ export const brandApi = {
   list: async (signal?: AbortSignal) => (await apiClient<BrandResponse[]>(endpoints.brands.list, { signal })).map(mapBrand),
   create: async (input: BrandInput) => mapBrand(await apiClient<BrandResponse>(endpoints.brands.list, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...input, metaKeywords: String(input.metaKeywords ?? "").split(",").map((word) => word.trim()).filter(Boolean) }) })),
   update: async (id: string, input: BrandInput) => mapBrand(await apiClient<BrandResponse>(endpoints.brands.item(id), { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...input, metaKeywords: String(input.metaKeywords ?? "").split(",").map((word) => word.trim()).filter(Boolean) }) })),
+  reorder: (id: string, targetId: string, position: "before" | "after") => apiClient<{ success: boolean }>(`${endpoints.brands.item(id)}/reorder`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ targetId, position }) }),
   remove: (id: string) => apiClient<{ id: string; deleted: boolean }>(endpoints.brands.item(id), { method: "DELETE" }),
 };
 

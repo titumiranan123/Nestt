@@ -418,19 +418,38 @@ export class ProductsService {
   listAdminBrands() {
     return this.db.brand.findMany({
       where: { deletedAt: null },
-      orderBy: [{ name: 'asc' }],
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }, { id: 'asc' }],
       include: { _count: { select: { products: { where: { deletedAt: null } } } } },
     });
   }
 
   async createAdminBrand(input: BrandInput) {
     try {
-      const brand = await this.db.brand.create({ data: input, include: { _count: { select: { products: true } } } });
+      const brand = await this.db.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(51422877)`;
+        const { _max } = await tx.brand.aggregate({ _max: { sortOrder: true } });
+        return tx.brand.create({ data: { ...input, sortOrder: (_max.sortOrder ?? -1) + 1 }, include: { _count: { select: { products: true } } } });
+      });
       return { ...brand, productCount: brand._count.products };
     } catch (error) {
       if (this.isUniqueViolation(error)) throw new ConflictException('A brand with this name or slug already exists.');
       throw error;
     }
+  }
+
+  async reorderAdminBrand(id: string, targetId: string, position: 'before' | 'after') {
+    return this.db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(51422877)`;
+      const brands = await tx.brand.findMany({ where: { deletedAt: null }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }, { id: 'asc' }], select: { id: true } });
+      const sourceIndex = brands.findIndex((brand) => brand.id === id);
+      if (sourceIndex < 0 || !brands.some((brand) => brand.id === targetId)) throw new NotFoundException('Brand not found.');
+      if (id === targetId) return { success: true };
+      const [moved] = brands.splice(sourceIndex, 1);
+      const targetIndex = brands.findIndex((brand) => brand.id === targetId);
+      brands.splice(targetIndex + (position === 'after' ? 1 : 0), 0, moved);
+      for (const [sortOrder, brand] of brands.entries()) await tx.brand.update({ where: { id: brand.id }, data: { sortOrder } });
+      return { success: true };
+    });
   }
 
   async updateAdminBrand(id: string, input: BrandInput) {

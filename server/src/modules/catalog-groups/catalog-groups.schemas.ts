@@ -68,6 +68,7 @@ export const createBundleCategorySchema = z.object({
   isActive: z.boolean().optional(),
 });
 export const updateBundleCategorySchema = createBundleCategorySchema.partial();
+export const reorderBundleCategorySchema = z.object({ targetId: z.uuid(), position: z.enum(['before', 'after']) });
 
 function uniqueBy<T, K>(items: T[], key: (item: T) => K) {
   return new Set(items.map(key)).size === items.length;

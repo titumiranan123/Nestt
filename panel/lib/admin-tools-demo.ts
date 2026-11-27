@@ -9,7 +9,7 @@ export type DemoNotification = {
 };
 
 export const demoNotifications: DemoNotification[] = [
-  { id: "NT-01", type: "ORDER", title: "New order received", body: "Order ORD-2026-1084 was placed by Maliha Rahman for ৳34,800.", createdAt: "2026-10-28T10:42:00", isRead: false, target: "/admin/orders" },
+  { id: "NT-01", type: "ORDER", title: "New order received", body: "Order ORD-2026-1084 was placed by Maliha Rahman for Tk. 34,800.", createdAt: "2026-10-28T10:42:00", isRead: false, target: "/admin/orders" },
   { id: "NT-02", type: "PAYMENT", title: "Payment confirmed", body: "Payment for order ORD-2026-1083 was received successfully.", createdAt: "2026-10-28T09:18:00", isRead: false, target: "/admin/orders" },
   { id: "NT-03", type: "STOCK", title: "Low stock alert", body: "Forma lounge chair is down to 7 units in available inventory.", createdAt: "2026-10-27T16:25:00", isRead: false },
   { id: "NT-04", type: "REVIEW", title: "Review awaiting moderation", body: "A new customer review for Haven 3-seat sofa is ready for review.", createdAt: "2026-10-27T13:10:00", isRead: true },

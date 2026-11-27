@@ -41,7 +41,7 @@ describe('AttributesRepository', () => {
     } as unknown as PrismaService;
     const repository = new AttributesRepository(db);
 
-    await repository.create({ name: 'Material', slug: 'material' } as never);
+    await repository.create({ name: 'Material', slug: 'material', sortOrder: 0 } as never);
     await repository.update('attribute-1', { isPublished: false });
     await repository.softDelete('attribute-1');
     await repository.findOption('attribute-1', 'option-1');
@@ -55,5 +55,20 @@ describe('AttributesRepository', () => {
     expect(db.attributeOption.findFirst).toHaveBeenCalledWith({ where: { id: 'option-1', attributeId: 'attribute-1', deletedAt: null } });
     expect(db.attributeOption.create).toHaveBeenCalledWith({ data: { name: 'Oak', attribute: { connect: { id: 'attribute-1' } } } });
     expect(db.attributeOption.update).toHaveBeenCalledWith({ where: { id: 'option-1' }, data: { isPublished: false } });
+  });
+
+  it('assigns the next sort order to new attributes', async () => {
+    const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      attribute: {
+        aggregate: vi.fn().mockResolvedValue({ _max: { sortOrder: 5 } }),
+        create: vi.fn().mockResolvedValue({ id: 'new' }),
+      },
+    };
+    const db = { $transaction: vi.fn((run: (client: typeof tx) => unknown) => run(tx)) } as unknown as PrismaService;
+    const repository = new AttributesRepository(db);
+    await repository.create({ name: 'Color', slug: 'color' });
+    expect(tx.$queryRaw).toHaveBeenCalledOnce();
+    expect(tx.attribute.create).toHaveBeenCalledWith({ data: { name: 'Color', slug: 'color', sortOrder: 6 } });
   });
 });

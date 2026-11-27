@@ -69,6 +69,30 @@
 .animate-drawer-backdrop-enter { animation: drawer-backdrop-enter 220ms ease-out both; }
 .animate-drawer-backdrop-exit { animation: drawer-backdrop-exit 200ms ease-in both; }
 
+.brand-page h1 { font-size: 1.5rem; font-weight: 600; }
+.brand-page input, .brand-page select, .brand-page button { font-size: 0.875rem; font-weight: 400; }
+.brand-page th { font-size: 0.75rem; font-weight: 500; }
+.brand-page td { font-size: 0.875rem; font-weight: 400; }
+.brand-page td strong { font-size: 0.875rem; font-weight: 500; }
+.brand-page td small, .brand-page footer, .brand-page footer button { font-size: 0.8125rem; font-weight: 400; }
+.brand-drawer header h2 { font-size: 1.125rem; font-weight: 600; }
+.brand-drawer header p { font-size: 0.875rem; font-weight: 400; }
+.brand-drawer form h3, .brand-drawer form h4 { font-size: 1rem; font-weight: 600; }
+.brand-drawer form label { font-size: 0.875rem; font-weight: 500; }
+.brand-drawer form input:not([type="checkbox"]):not([type="file"]), .brand-drawer form textarea { font-size: 0.875rem; font-weight: 400; }
+.brand-drawer form p { font-size: 0.875rem; font-weight: 400; line-height: 1.4; }
+.brand-drawer form button:not([role="switch"]) { font-size: 0.875rem; font-weight: 500; }
+.attribute-drawer form label strong { font-size: 0.875rem; font-weight: 500; }
+.attribute-drawer form label small { font-size: 0.8125rem; font-weight: 400; }
+.attribute-drawer form section > div > span { font-size: 0.875rem; font-weight: 500; }
+.category-page td, .category-page td strong, .category-page td button, .category-page td span { font-size: 0.875rem; font-weight: 400; }
+.category-page td strong { font-weight: 500; }
+.category-page td small { font-size: 0.8125rem; font-weight: 400; }
+.category-page th { font-size: 0.75rem; font-weight: 500; letter-spacing: 0.08em; }
+.category-drawer form select { font-size: 0.875rem; font-weight: 400; }
+.category-drawer form small { font-size: 0.8125rem; font-weight: 400; }
+.category-drawer form input::placeholder, .category-drawer form textarea::placeholder { font-weight: 400; }
+
 html:has(dialog[data-contained-scroll]:modal) {
   overflow: hidden;
 }

@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  Patch,
   ParseUUIDPipe,
   Post,
   Put,
@@ -19,6 +20,7 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard.js';
 import {
   createCategorySchema,
   updateCategorySchema,
+  reorderCategorySchema,
 } from './dto/category.schemas.js';
 import type { CreateCategory, UpdateCategory } from './dto/category.schemas.js';
 import { CategoriesService } from './categories.service.js';
@@ -49,6 +51,12 @@ export class CategoriesAdminController {
     @Body(new ZodValidationPipe(createCategorySchema)) body: CreateCategory,
   ) {
     return this.categories.create(body);
+  }
+
+  @Patch(':id/reorder')
+  @RequirePermissions('products:update')
+  reorder(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodValidationPipe(reorderCategorySchema)) body: { targetId: string; position: 'before' | 'after' }) {
+    return this.categories.reorder(id, body.targetId, body.position);
   }
 
   @Put(':id')

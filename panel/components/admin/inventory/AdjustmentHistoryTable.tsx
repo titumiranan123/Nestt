@@ -1,3 +1,4 @@
+import { AdminSkeletonBlock } from "@/components/admin/shared/AdminLoadingSkeleton";
 import { ArrowDownRight, ArrowUpRight, History } from "lucide-react";
 import { adjustmentLabels, type AdjustmentItem, type AdjustmentType } from "@/features/inventory/types";
 import { formatInventoryDate } from "@/features/inventory/utils";
@@ -19,7 +20,7 @@ export function AdjustmentHistoryTable({ items, request }: { items?: AdjustmentI
 <p className="mt-0.5 text-xs text-gray-500">An audit trail of manual stock movements</p>
 </div>
 </div>
-<span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand">{items?.length ?? "—"} records</span>
+<span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand">{items?.length ?? "â€”"} records</span>
 </header>
     <div className="overflow-x-auto">
 <table className="w-full min-w-[850px] text-left text-sm">
@@ -30,7 +31,7 @@ export function AdjustmentHistoryTable({ items, request }: { items?: AdjustmentI
         <td className="whitespace-nowrap px-4 py-3.5 text-xs text-gray-500">{formatInventoryDate(entry.createdAt)}</td>
         <td className="px-4 py-3.5">
 <strong className="block text-sm font-semibold text-gray-800">{entry.product}</strong>
-<small className="mt-0.5 block font-mono text-[10px] text-gray-500">{entry.sku} · {entry.variant}</small>
+<small className="mt-0.5 block font-mono text-[10px] text-gray-500">{entry.sku} Â· {entry.variant}</small>
 </td>
         <td className="px-4 py-3.5">
 <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${typeColors[entry.type]}`}>{adjustmentLabels[entry.type]}</span>
@@ -38,10 +39,11 @@ export function AdjustmentHistoryTable({ items, request }: { items?: AdjustmentI
         <td className="px-4 py-3.5">
 <span className={`inline-flex items-center gap-1 font-bold ${entry.quantity >= 0 ? "text-brand" : "text-accent"}`}>{entry.quantity >= 0 ? <ArrowUpRight size={15} /> : <ArrowDownRight size={15} />}{entry.quantity > 0 ? "+" : ""}{entry.quantity}</span>
 </td>
-        <td className="max-w-[220px] truncate px-4 py-3.5 text-xs text-gray-600" title={entry.reason ?? undefined}>{entry.reason ?? "—"}</td>
+        <td className="max-w-[220px] truncate px-4 py-3.5 text-xs text-gray-600" title={entry.reason ?? undefined}>{entry.reason ?? "â€”"}</td>
 <td className="px-4 py-3.5 text-xs font-medium text-gray-700">{entry.user}</td>
       </tr>)}
-      {!items && <tr><td colSpan={6} className="px-4 py-12 text-center"><AdminRequestState request={request} label="stock movements" /></td></tr>}
+      {!items && request.isPending && <><tr><td colSpan={6} className="sr-only" role="status">Loading stock movements…</td></tr>{Array.from({ length: 4 }, (_, index) => <tr key={index} aria-hidden="true">{Array.from({ length: 6 }, (_, column) => <td key={column} className="px-4 py-4"><AdminSkeletonBlock className={`h-3 ${column === 1 || column === 4 ? "w-32" : "w-16"}`} /></td>)}</tr>)}</>}
+      {!items && !request.isPending && <tr><td colSpan={6} className="px-4 py-12 text-center"><AdminRequestState request={request} label="stock movements" /></td></tr>}
       {items?.length === 0 && <tr>
 <td colSpan={6} className="px-4 py-12 text-center text-sm text-gray-500">No stock movements match these filters.</td>
 </tr>}</tbody>

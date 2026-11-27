@@ -10,12 +10,12 @@ export const orderPrimary = "inline-flex min-h-9 cursor-pointer items-center jus
 export const orderField = "w-full min-w-0 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-base text-gray-900 outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/15 disabled:opacity-50 sm:text-sm";
 export const orderLabel = "block space-y-2 text-sm font-semibold text-gray-700";
 
-const currency = new Intl.NumberFormat("en-BD", { style: "currency", currency: "BDT", maximumFractionDigits: 2 });
+const currency = new Intl.NumberFormat("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dateTime = new Intl.DateTimeFormat("en-BD", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dhaka" });
 const date = new Intl.DateTimeFormat("en-BD", { dateStyle: "medium", timeZone: "Asia/Dhaka" });
 const time = new Intl.DateTimeFormat("en-BD", { timeStyle: "short", timeZone: "Asia/Dhaka" });
 
-export const formatMoney = (value: string | number | null | undefined) => currency.format(Number(value ?? 0));
+export const formatMoney = (value: string | number | null | undefined) => `Tk. ${currency.format(Number(value ?? 0))}`;
 export const formatDateTime = (value?: string | null) => value ? dateTime.format(new Date(value)) : "—";
 export const formatDate = (value: string) => date.format(new Date(value));
 export const formatTime = (value: string) => time.format(new Date(value));

@@ -22,3 +22,5 @@ export const updateCategorySchema = createCategorySchema.partial();
 
 export type CreateCategory = z.infer<typeof createCategorySchema>;
 export type UpdateCategory = z.infer<typeof updateCategorySchema>;
+
+export const reorderCategorySchema = z.object({ targetId: z.string().uuid(), position: z.enum(['before', 'after']) });

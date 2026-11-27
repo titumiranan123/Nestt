@@ -10,7 +10,7 @@ const hourly = new Intl.DateTimeFormat("en-BD", { hour: "numeric", hour12: true,
 const monthly = new Intl.DateTimeFormat("en-BD", { month: "short", timeZone });
 
 export function formatDashboardMoney(value: string | number, compact = false) {
-  return `৳${(compact ? compactMoney : money).format(Number(value))}`;
+  return `Tk. ${(compact ? compactMoney : money).format(Number(value))}`;
 }
 
 export function formatDashboardDate(value: string) {

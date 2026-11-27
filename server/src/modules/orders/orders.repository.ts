@@ -777,19 +777,19 @@ export class OrdersRepository {
     });
   }
 
-  deleteCancelledAdminOrder(id: string) {
+  deleteAdminOrder(id: string) {
     return this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "orders" WHERE id = ${id}::uuid FOR UPDATE`;
       const order = await tx.order.findUnique({
         where: { id },
-        include: { items: { select: { stockReserved: true } }, payment: { include: { transactions: { select: { status: true, source: true } } } } },
+        include: { items: true },
       });
       if (!order) throw new NotFoundException('Order not found');
-      if (order.status !== 'CANCELLED' || order.orderSource === 'ONLINE' ||
-          !['UNPAID', 'FAILED'].includes(order.paymentStatus) || order.items.some((item) => item.stockReserved) ||
-          order.payment?.transactions.some((item) => item.status === 'SUCCESS' || item.source === 'SSL_COMMERZ')) {
-        throw new ConflictException('Only cancelled, unpaid manual orders without active stock reservations can be deleted.');
+      if (['PENDING', 'CONFIRMED', 'PROCESSING'].includes(order.status)) {
+        await this.releaseReservedStock(tx, order.items);
       }
+      await tx.orderReturn.deleteMany({ where: { orderId: id } });
+      await tx.refund.deleteMany({ where: { orderId: id } });
       await tx.order.delete({ where: { id } });
     });
   }

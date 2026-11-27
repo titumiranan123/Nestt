@@ -1,4 +1,7 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
+import { NotificationModule } from './common/notifications/notification.service.js';
+import { AuditModule } from './common/audit/audit.module.js';
+import { AuditMiddleware } from './common/audit/audit.middleware.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuthModule } from './modules/auth/auth.module.js';
@@ -32,6 +35,8 @@ import { ApiPolicyModule } from './common/api-policy/api-policy.module.js';
     ConfigModule,
     ApiPolicyModule,
     DatabaseModule,
+    AuditModule,
+    NotificationModule,
     DashboardModule,
     ReportsModule,
     CouponsModule,
@@ -58,4 +63,6 @@ import { ApiPolicyModule } from './common/api-policy/api-policy.module.js';
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) { consumer.apply(AuditMiddleware).forRoutes('*path'); }
+}

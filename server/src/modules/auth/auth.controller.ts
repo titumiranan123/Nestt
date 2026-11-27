@@ -91,11 +91,13 @@ export class AuthController {
   @Post('email/login')
   @ApiPolicy('guest', 'auth-verify')
   @HttpCode(HttpStatus.OK)
-  loginEmail(
+  async loginEmail(
     @Body(new ZodValidationPipe(emailLoginSchema)) body: EmailLogin,
     @Req() req: Request,
   ) {
-    return this.auth.loginEmail(body.email, body.password, clientIp(req));
+    const result = await this.auth.loginEmail(body.email, body.password, clientIp(req));
+    (req as AuthRequest).authUserId = result.user.id;
+    return result;
   }
 
   @Post('email/forgot-password')
@@ -167,11 +169,13 @@ export class AuthController {
   @Post('customer/phone/login')
   @ApiPolicy('guest', 'auth-verify')
   @HttpCode(HttpStatus.OK)
-  loginCustomerPhone(
+  async loginCustomerPhone(
     @Body(new ZodValidationPipe(phonePasswordSchema)) body: PhonePassword,
     @Req() req: Request,
   ) {
-    return this.auth.loginCustomerPhone(body.phone, body.password, clientIp(req));
+    const result = await this.auth.loginCustomerPhone(body.phone, body.password, clientIp(req));
+    (req as AuthRequest).authUserId = result.user.id;
+    return result;
   }
 
   @Post('customer/phone/login/request-otp')
@@ -187,11 +191,13 @@ export class AuthController {
   @Post('customer/phone/login/verify-otp')
   @ApiPolicy('guest', 'auth-verify')
   @HttpCode(HttpStatus.OK)
-  verifyCustomerLoginCode(
+  async verifyCustomerLoginCode(
     @Body(new ZodValidationPipe(phoneCodeSchema)) body: PhoneCode,
     @Req() req: Request,
   ) {
-    return this.auth.verifyCustomerPhoneCode(body.phone, body.code, clientIp(req));
+    const result = await this.auth.verifyCustomerPhoneCode(body.phone, body.code, clientIp(req));
+    (req as AuthRequest).authUserId = result.user.id;
+    return result;
   }
 
   @Post('customer/phone/forgot-password')

@@ -17,11 +17,12 @@ export const brandApi = {
 };
 
 export const notificationApi = {
-  list: (signal?: AbortSignal) => apiClient<DemoNotification[]>(endpoints.adminTools.notifications, { signal }),
+  list: (params: { page: number; limit: number; filter: "all" | "read" | "unread" }, signal?: AbortSignal) => apiClient<{ items: DemoNotification[]; total: number; unread: number; allTotal: number; page: number; limit: number }>(`${endpoints.adminTools.notifications}?${new URLSearchParams({ page: String(params.page), limit: String(params.limit), filter: params.filter })}`, { signal }),
   read: (id: string) => apiClient(endpoints.adminTools.notificationRead(id), { method: "PATCH" }),
   readAll: () => apiClient(endpoints.adminTools.notificationsReadAll, { method: "PATCH" }),
 };
-export const auditLogApi = { list: (signal?: AbortSignal) => apiClient<DemoAuditLog[]>(endpoints.adminTools.auditLogs, { signal }) };
+export type AuditLogPage = { items: DemoAuditLog[]; total: number; page: number; limit: number; stats: { total: number; actors: number; successful: number; failed: number } };
+export const auditLogApi = { list: (params: { page: number; limit: number; search: string; actor: string; status: string }, signal?: AbortSignal) => apiClient<AuditLogPage>(`${endpoints.adminTools.auditLogs}?${new URLSearchParams({ ...params, page: String(params.page), limit: String(params.limit) })}`, { signal }) };
 export type BackupRecord = DemoBackup & { error?: string; sizeBytes?: number | null };
 export const backupApi = {
   list: (signal?: AbortSignal) => apiClient<BackupRecord[]>(endpoints.adminTools.backups, { signal }),

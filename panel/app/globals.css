@@ -217,3 +217,31 @@ html:has(dialog[data-contained-scroll]:modal) {
     box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
   }
 }
+
+/* Native dialog stays in the top layer while the exit animation completes. */
+.store-workbook-dialog[open] {
+  animation: store-dialog-enter 280ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.store-workbook-dialog[open]::backdrop {
+  animation: store-backdrop-enter 280ms ease-out both;
+}
+.store-workbook-dialog[open][data-closing="true"] {
+  animation: store-dialog-exit 220ms ease-in both;
+  pointer-events: none;
+}
+.store-workbook-dialog[open][data-closing="true"]::backdrop {
+  animation: store-backdrop-exit 220ms ease-in both;
+}
+@keyframes store-dialog-enter {
+  from { opacity: 0; transform: translateY(14px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes store-dialog-exit {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(8px) scale(.98); }
+}
+@keyframes store-backdrop-enter { from { opacity: 0; } to { opacity: 1; } }
+@keyframes store-backdrop-exit { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .store-workbook-dialog[open], .store-workbook-dialog[open]::backdrop { animation: none; }
+}

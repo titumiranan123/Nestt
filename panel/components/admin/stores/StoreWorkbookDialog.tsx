@@ -1,13 +1,38 @@
 "use client";
 
 import { Download, FileSpreadsheet, UploadCloud, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { applyStoreWorkbook, downloadStoreWorkbook, previewStoreWorkbook, type ImportPreview } from "@/features/stores/api";
 
 const fileLimit = 10 * 1024 * 1024;
 
 export function StoreWorkbookDialog({ onImported }: { onImported: (message: string) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const closeTimer = useRef<number | null>(null);
+  const [closing, setClosing] = useState(false);
+  useEffect(() => () => { if (closeTimer.current !== null) window.clearTimeout(closeTimer.current); }, []);
+
+  function openDialog() {
+    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+    closeTimer.current = null;
+    setClosing(false);
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }
+
+  function closeDialog() {
+    if (!dialog.current?.open || closeTimer.current !== null) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      dialog.current.close();
+      return;
+    }
+    setClosing(true);
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null;
+      dialog.current?.close();
+      setClosing(false);
+    }, 220);
+  }
+
   const [file, setFile] = useState<File>();
   const [preview, setPreview] = useState<ImportPreview>();
   const [busy, setBusy] = useState("");
@@ -46,7 +71,7 @@ export function StoreWorkbookDialog({ onImported }: { onImported: (message: stri
         setPreview(await previewStoreWorkbook(file));
       } else if (file && preview && !preview.errors.length) {
         const result = await applyStoreWorkbook(file);
-        dialog.current?.close();
+        closeDialog();
         onImported(`${result.created} added · ${result.updated} updated`);
       }
     } catch (failure) {
@@ -58,18 +83,19 @@ export function StoreWorkbookDialog({ onImported }: { onImported: (message: stri
 
   return (
     <>
-      <button className="admin-btn-secondary" type="button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
+      <button className="admin-btn-secondary" type="button" aria-haspopup="dialog" onClick={openDialog}>
         <UploadCloud size={16} /> Bulk upload
       </button>
       <dialog ref={dialog} aria-labelledby="store-workbook-title" onClose={reset}
-        onCancel={(event) => { if (busy) event.preventDefault(); }}
-        className="fixed inset-0 m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] max-w-2xl overflow-y-auto rounded-xl border border-line bg-white shadow-2xl backdrop:bg-gray-950/45">
+        onCancel={(event) => { event.preventDefault(); if (!busy) closeDialog(); }}
+        data-closing={closing ? "true" : undefined}
+        className="store-workbook-dialog fixed inset-0 m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] max-w-2xl overflow-y-auto rounded-xl border border-line bg-white shadow-2xl backdrop:bg-gray-950/45">
         <header className="flex items-start justify-between gap-4 border-b border-line p-5">
           <div>
             <h2 id="store-workbook-title" className="text-lg font-semibold text-ink">Bulk upload store locations</h2>
             <p className="mt-1 text-sm text-gray-600">Use a workbook to add or update multiple stores and review the changes before applying them.</p>
           </div>
-          <button type="button" aria-label="Close bulk upload" disabled={!!busy} onClick={() => dialog.current?.close()}
+          <button type="button" aria-label="Close bulk upload" disabled={!!busy} onClick={closeDialog}
             className="grid size-9 shrink-0 place-items-center rounded-lg text-gray-600 hover:bg-slate-100 disabled:opacity-50"><X size={18} /></button>
         </header>
         <div className="space-y-5 p-5">

@@ -1,3 +1,4 @@
+import { AuditService } from '../../common/audit/audit.service.js';
 import {
   BadRequestException,
   ConflictException,
@@ -18,7 +19,7 @@ const systemPermissions = ['session:read'];
 
 @Injectable()
 export class AccessControlService {
-  constructor(private readonly db: PrismaService) {}
+  constructor(private readonly db: PrismaService, private readonly auditService: AuditService = new AuditService(db)) {}
 
   async listRolePermissions(actorId: string, actorRole: RoleEnum) {
     await this.assertPermission(actorId, actorRole, 'settings:read');
@@ -117,20 +118,11 @@ export class AccessControlService {
             data: permissionIds.map((permissionId) => ({ role, permissionId })),
             skipDuplicates: true,
           });
-          await tx.auditLog.create({
-            data: {
-              actorId,
-              actorEmail: actor.email ?? 'unknown',
-              action: AuditAction.PERMISSION_CHANGE,
-              resource: 'role',
-              resourceId: role,
-              oldData: { permissions: currentKeys } as Prisma.InputJsonValue,
-              newData: { permissions: nextKeys } as Prisma.InputJsonValue,
-              ipAddress,
-              userAgent,
-              status: 'SUCCESS',
-            },
-          });
+          await this.auditService.log({
+            actorId, action: AuditAction.PERMISSION_CHANGE, resource: 'role', resourceId: role,
+            oldData: { permissions: currentKeys }, newData: { permissions: nextKeys },
+            ipAddress, userAgent, status: 'SUCCESS',
+          }, tx);
 
           return { role, permissions: uniqueKeys.sort() };
         },

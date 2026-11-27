@@ -1,3 +1,4 @@
+import { NotificationService } from '../../common/notifications/notification.service.js';
 import {
   BadRequestException,
   ConflictException,
@@ -107,7 +108,7 @@ export function readGatewaySession(metadata: Prisma.JsonValue): GatewaySession |
 
 @Injectable()
 export class OrdersRepository {
-  constructor(private readonly db: PrismaService) {}
+  constructor(private readonly db: PrismaService, private readonly notifications: NotificationService = new NotificationService(db)) {}
 
   async findCheckout(userId: string, checkoutKey: string, fingerprint?: string) {
     const order = await this.db.order.findFirst({
@@ -266,7 +267,7 @@ export class OrdersRepository {
       }
 
       const orderCode = await allocateOrderCode(tx, fallbackCode);
-      return tx.order.create({
+      const order = await tx.order.create({
         data: {
           orderCode,
           ...(fingerprint && {
@@ -355,6 +356,8 @@ export class OrdersRepository {
         },
         include: orderDetails,
       });
+      await this.notifications.notifyStaff({ type: 'ORDER', title: 'New order received', body: `Order ${order.orderCode} was created.`, target: `/admin/orders/${order.id}`, permission: 'orders:read' }, tx);
+      return order;
     });
   }
 
@@ -625,7 +628,7 @@ export class OrdersRepository {
         : undefined;
 
       const orderCode = await allocateOrderCode(tx, fallbackCode);
-      return tx.order.create({
+      const order = await tx.order.create({
         data: {
           orderCode,
           userId: null,
@@ -697,6 +700,8 @@ export class OrdersRepository {
         },
         include: orderDetails,
       });
+      await this.notifications.notifyStaff({ type: 'ORDER', title: 'New order received', body: `Order ${order.orderCode} was created.`, target: `/admin/orders/${order.id}`, permission: 'orders:read', excludeUserId: actorId }, tx);
+      return order;
     });
   }
 
@@ -971,6 +976,7 @@ export class OrdersRepository {
         await this.releaseReservedStock(tx, await tx.orderItem.findMany({ where: { orderId: id } }));
         await tx.orderStatusHistory.create({ data: { orderId: id, status: OrderStatus.CANCELLED, note: reason, source: 'SYSTEM' } });
       }
+      await this.notifications.notifyStaff({ type: 'PAYMENT', title: success ? 'Payment received' : 'Payment failed', body: `Payment for order ${order.orderCode} ${success ? 'was received' : 'failed'}.`, target: `/admin/orders/${id}`, permission: 'orders:read' }, tx);
       return outcome;
     });
   }
@@ -1101,6 +1107,7 @@ export class OrdersRepository {
           data: { ...transactionData, paymentId: payment.id },
         });
       }
+      await this.notifications.notifyStaff({ type: 'PAYMENT', title: input.status === 'PAID' ? 'Payment received' : 'Payment failed', body: `Payment for an order was marked ${input.status.toLowerCase()}.`, target: `/admin/orders/${orderId}`, permission: 'orders:read', excludeUserId: actorId }, tx);
       return tx.payment.findUnique({ where: { id: payment.id } });
     });
   }

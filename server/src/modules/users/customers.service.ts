@@ -1,3 +1,5 @@
+import { NotificationService } from '../../common/notifications/notification.service.js';
+import { AuditService } from '../../common/audit/audit.service.js';
 import {
   ConflictException,
   Injectable,
@@ -66,6 +68,8 @@ export class CustomersService {
   constructor(
     private readonly db: PrismaService,
     private readonly crypto: AuthCrypto,
+    private readonly auditService: AuditService = new AuditService(db),
+    private readonly notifications: NotificationService = new NotificationService(db),
   ) {}
 
   async list(query: ListCustomers) {
@@ -171,6 +175,7 @@ export class CustomersService {
           select: { id: true },
         });
         await this.audit(tx, request, customer.id, AuditAction.CREATE);
+        await this.notifications.notifyStaff({ type: 'CUSTOMER', title: 'New customer added', body: `A customer was added: ${input.name}.`, target: '/admin/customers', permission: 'customers:read', excludeUserId: request.authUserId }, tx);
         return customer;
       });
     } catch (error) {
@@ -365,24 +370,10 @@ export class CustomersService {
     oldData?: Prisma.InputJsonValue,
     newData?: Prisma.InputJsonValue,
   ) {
-    const actor = await tx.user.findUniqueOrThrow({
-      where: { id: request.authUserId },
-      select: { email: true },
-    });
-    await tx.auditLog.create({
-      data: {
-        actorId: request.authUserId,
-        actorEmail: actor.email ?? 'unknown',
-        targetId: id,
-        resource: 'customer',
-        resourceId: id,
-        action,
-        oldData,
-        newData,
-        status: 'SUCCESS',
-        ipAddress: request.ip,
-        userAgent: request.headers['user-agent'],
-      },
-    });
+    await this.auditService.log({
+      actorId: request.authUserId, targetId: id, resource: 'customer', resourceId: id,
+      action, oldData, newData, status: 'SUCCESS', ipAddress: request.ip,
+      userAgent: request.headers['user-agent'],
+    }, tx);
   }
 }

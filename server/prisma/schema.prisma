@@ -159,7 +159,7 @@ model UserPermission {
 
 model AuditLog {
   id         String      @id @default(uuid()) @db.Uuid
-  actorId    String      @db.Uuid
+  actorId    String?     @db.Uuid
   actorEmail String
   targetId   String?     @db.Uuid
   action     AuditAction
@@ -171,7 +171,7 @@ model AuditLog {
   userAgent  String?
   status     String?
   createdAt  DateTime    @default(now())
-  actor      User        @relation("AuditActor", fields: [actorId], references: [id], onDelete: Cascade)
+  actor      User?       @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
   target     User?       @relation("AuditTarget", fields: [targetId], references: [id])
 
   @@index([actorId])

@@ -4,6 +4,7 @@ import { Layers3, Map, Plus, RefreshCw, ShieldOff, Truck } from "lucide-react";
 import AdminDrawer from "@/components/admin/AdminDrawer";
 import EntityEditorForm from "./delivery/EntityEditorForm";
 import DeliveryHierarchy from "./delivery/DeliveryHierarchy";
+import { DeliveryLoadingSkeleton } from "./delivery/DeliveryLoadingSkeleton";
 import { Metric, Surface } from "./delivery/DeliveryPrimitives";
 import DeliveryThanaSection from "./delivery/DeliveryThanaSection";
 import DeliveryZoneCard from "./delivery/ZoneCard";
@@ -65,6 +66,7 @@ export default function DeliveryManagementPage() {
     zoneForm,
     setZoneForm,
   } = useDeliveryManagement();
+  if ((areasQuery.isPending && !areasQuery.data) || (zonesQuery.isPending && !zonesQuery.data)) return <DeliveryLoadingSkeleton />;
   const canChange = canEdit && !busy && !drawerOpen;
   let drawerTitle = "";
   let drawerDescription = "";

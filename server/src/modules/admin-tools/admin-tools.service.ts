@@ -1,5 +1,7 @@
 import { Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, RoleEnum, AuditAction } from '@prisma/client';
+import type { AuditQuery } from '../../common/audit/audit-query.js';
+import { sanitizeAuditData } from '../../common/audit/audit.service.js';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
@@ -15,9 +17,14 @@ type BackupRow = { id: string; filename: string; status: 'SUCCESS' | 'RUNNING' |
 export class AdminToolsService {
   constructor(private readonly db: PrismaService) {}
 
-  async notifications(userId: string) {
-    const rows = await this.db.$queryRaw<NotificationRow[]>(Prisma.sql`SELECT id::text AS id, type, title, body, created_at AS "createdAt", is_read AS "isRead", target FROM admin_notifications WHERE user_id = ${userId}::uuid ORDER BY created_at DESC LIMIT 500`);
-    return rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
+  async notifications(userId: string, query: { page: number; limit: number; filter: 'all' | 'read' | 'unread' }) {
+    const filter = query.filter === 'unread' ? Prisma.sql`AND is_read = FALSE` : query.filter === 'read' ? Prisma.sql`AND is_read = TRUE` : Prisma.empty;
+    const [rows, counts, filtered] = await Promise.all([
+      this.db.$queryRaw<NotificationRow[]>(Prisma.sql`SELECT id::text AS id, type, title, body, created_at AS "createdAt", is_read AS "isRead", target FROM admin_notifications WHERE user_id = ${userId}::uuid ${filter} ORDER BY created_at DESC, id DESC LIMIT ${query.limit} OFFSET ${(query.page - 1) * query.limit}`),
+      this.db.$queryRaw<Array<{ total: bigint; unread: bigint }>>(Prisma.sql`SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE is_read = FALSE) AS unread FROM admin_notifications WHERE user_id = ${userId}::uuid`),
+      this.db.$queryRaw<Array<{ total: bigint }>>(Prisma.sql`SELECT COUNT(*) AS total FROM admin_notifications WHERE user_id = ${userId}::uuid ${filter}`),
+    ]);
+    return { items: rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })), total: Number(filtered[0].total), unread: Number(counts[0].unread), allTotal: Number(counts[0].total), page: query.page, limit: query.limit };
   }
 
   async markRead(userId: string, id: string) {
@@ -31,9 +38,29 @@ export class AdminToolsService {
     return { updated: rows.length };
   }
 
-  async auditLogs() {
-    const rows = await this.db.auditLog.findMany({ include: { actor: { select: { name: true, role: true } } }, orderBy: { createdAt: 'desc' }, take: 500 });
-    return rows.map((row) => ({ id: row.id, actor: row.actor?.name ?? row.actorEmail, role: row.actor?.role ?? 'CUSTOMER', action: row.action.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (char) => char.toUpperCase()), resource: [row.resource, row.resourceId].filter(Boolean).join(' Â· ') || 'System', status: row.status?.toUpperCase() === 'FAILED' ? 'FAILED' : 'SUCCESS', ip: row.ipAddress ?? 'â€”', createdAt: row.createdAt.toISOString(), details: [row.oldData ? `Previous: ${JSON.stringify(row.oldData)}` : '', row.newData ? `Current: ${JSON.stringify(row.newData)}` : ''].filter(Boolean).join('\n') || `Recorded action: ${row.action}.` }));
+  async auditLogs(query: AuditQuery) {
+    const where: Prisma.AuditLogWhereInput = {
+      AND: [
+        ...(query.search ? [{ OR: [
+          ...Object.values(AuditAction).filter((action) => action.replaceAll('_', ' ').toLowerCase().includes(query.search.toLowerCase())).map((action) => ({ action })),
+          { actorEmail: { contains: query.search, mode: 'insensitive' as const } },
+          { resource: { contains: query.search, mode: 'insensitive' as const } },
+          { resourceId: { contains: query.search, mode: 'insensitive' as const } },
+          { ipAddress: { contains: query.search, mode: 'insensitive' as const } },
+          { actor: { is: { name: { contains: query.search, mode: 'insensitive' as const } } } },
+        ] }] : []),
+        ...(query.actor === 'STAFF' ? [{ actor: { is: { role: { not: RoleEnum.CUSTOMER } } } }] : []),
+        ...(query.actor === 'GUEST' ? [{ OR: [{ actorId: null }, { actor: { is: { role: RoleEnum.CUSTOMER } } }] }] : []),
+        ...(query.status === 'FAILED' ? [{ status: 'FAILED' }] : query.status === 'SUCCESS' ? [{ OR: [{ status: 'SUCCESS' }, { status: null }] }] : []),
+      ],
+    };
+    const [rows, total, failed, actors] = await Promise.all([
+      this.db.auditLog.findMany({ where, include: { actor: { select: { name: true, role: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (query.page - 1) * query.limit, take: query.limit }),
+      this.db.auditLog.count({ where }),
+      this.db.auditLog.count({ where: { AND: [where, { status: 'FAILED' }] } }),
+      this.db.auditLog.groupBy({ by: ['actorId', 'actorEmail'], where }),
+    ]);
+    return { items: rows.map((row) => ({ id: row.id, actor: row.actor?.name || row.actorEmail, role: row.actor?.role ?? 'GUEST', action: row.action.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (char) => char.toUpperCase()), resource: [row.resource, row.resourceId].filter(Boolean).join(' · ') || 'System', status: row.status?.toUpperCase() === 'FAILED' ? 'FAILED' : 'SUCCESS', ip: row.ipAddress ?? '—', createdAt: row.createdAt.toISOString(), details: [row.oldData ? `Previous: ${JSON.stringify(sanitizeAuditData(row.oldData))}` : '', row.newData ? `Current: ${JSON.stringify(sanitizeAuditData(row.newData))}` : ''].filter(Boolean).join('\n') || `Recorded action: ${row.action}.` })), total, page: query.page, limit: query.limit, stats: { total, failed, successful: total - failed, actors: actors.length } };
   }
 
   async backups() {

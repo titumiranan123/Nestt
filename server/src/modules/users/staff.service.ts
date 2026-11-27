@@ -1,3 +1,4 @@
+import { AuditService } from '../../common/audit/audit.service.js';
 import {
   BadRequestException,
   ConflictException,
@@ -39,6 +40,7 @@ export class StaffService {
     private readonly db: PrismaService,
     private readonly crypto: AuthCrypto,
     private readonly redis: RedisAuthStore,
+    private readonly auditService: AuditService = new AuditService(db),
   ) {}
 
   async list(actorId: string, actorRole: RoleEnum, query: ListStaff) {
@@ -371,26 +373,10 @@ export class StaffService {
     oldData: Prisma.InputJsonValue | null,
     newData: Prisma.InputJsonValue,
   ) {
-    const actor = await tx.user.findUnique({
-      where: { id: actorId },
-      select: { email: true },
-    });
-    if (!actor) throw new NotFoundException('Administrator not found.');
-    await tx.auditLog.create({
-      data: {
-        actorId,
-        actorEmail: actor.email ?? 'unknown',
-        targetId,
-        action,
-        resource: 'staff',
-        resourceId: targetId,
-        oldData: oldData ?? Prisma.JsonNull,
-        newData,
-        ipAddress,
-        userAgent,
-        status: 'SUCCESS',
-      },
-    });
+    await this.auditService.log({
+      actorId, action, targetId, resource: 'staff', resourceId: targetId,
+      oldData, newData, ipAddress, userAgent, status: 'SUCCESS',
+    }, tx);
   }
 
   private throwUniqueConflict(error: unknown): void {

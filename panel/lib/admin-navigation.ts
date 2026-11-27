@@ -87,7 +87,7 @@ const permissionAliases: Record<string, string> = {
   "audit:read": "settings:read",
   "backup:read": "settings:download",
   "coupon:read": "marketing:read",
-  "notification:read": "marketing:update",
+  "notification:read": "marketing:read",
   "report:read": "reports:read",
   "seo:read": "website:read",
   "robot:read": "website:read",

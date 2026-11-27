@@ -1,6 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { notificationApi } from "@/lib/api/admin-tools";
 import { signOut, useSession } from "next-auth/react";
 import { Bell, CalendarDays, ChevronDown, Command, LogOut, Menu, Search } from "lucide-react";
 import { confirmAction } from "@/lib/alert";
@@ -12,6 +15,9 @@ export default function AdminTopbar({
 }) {
   const { data: session } = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
+  const canReadNotifications = session?.user?.permissions?.includes("marketing:read") ?? false;
+  const notifications = useQuery({ queryKey: ["admin", "notifications", "badge"], queryFn: ({ signal }) => notificationApi.list({ page: 1, limit: 1, filter: "all" }, signal), enabled: canReadNotifications, refetchInterval: 30000, refetchOnWindowFocus: true });
+  const unread = notifications.data?.unread ?? 0;
   const loggingOut = useRef(false);
   const name = session?.user?.name || session?.user?.email || "Admin user";
   const role = session?.user?.role?.replaceAll("_", " ") ?? "Admin";
@@ -55,13 +61,10 @@ export default function AdminTopbar({
           <CalendarDays aria-hidden="true" size={15} strokeWidth={1.7} />
           <span>Oct 28, 2026</span>
         </div>
-        <button
-          className="relative grid size-9 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-brand"
-          aria-label="Notifications"
-        >
+        {canReadNotifications && <Link href="/admin/notifications" className="relative grid size-9 place-items-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-brand" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}>
           <Bell aria-hidden="true" size={19} strokeWidth={1.7} />
-          <i className="absolute right-2 top-2 size-1.5 rounded-full border border-white bg-accent" />
-        </button>
+          {unread > 0 && <span className="absolute -right-1 -top-1 grid min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white">{unread > 99 ? "99+" : unread}</span>}
+        </Link>}
         <div className="hidden h-7 w-px bg-gray-200 sm:block" />
         <div className="relative">
           <button

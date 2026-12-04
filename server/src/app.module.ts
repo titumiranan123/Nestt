@@ -28,6 +28,7 @@ import { ReportsModule } from './modules/reports/reports.module.js';
 import { CouponsModule } from './modules/coupons/coupons.module.js';
 import { AdminToolsModule } from './modules/admin-tools/admin-tools.module.js';
 import { StoreLocationsModule } from './modules/store-locations/store-locations.module.js';
+import { NavigationModule } from './modules/navigation/navigation.module.js';
 import { ApiPolicyModule } from './common/api-policy/api-policy.module.js';
 
 @Module({
@@ -44,6 +45,7 @@ import { ApiPolicyModule } from './common/api-policy/api-policy.module.js';
     StoreLocationsModule,
     AuthModule,
     CategoriesModule,
+    NavigationModule,
     CatalogGroupsModule,
     OrdersModule,
     PaymentsModule,

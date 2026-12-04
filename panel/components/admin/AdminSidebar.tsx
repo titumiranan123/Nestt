@@ -181,6 +181,7 @@ export default function AdminSidebar({
                         "/admin/seo/robots",
                         "/admin/seo/sitemap",
                         "/admin/website/store",
+                        "/admin/website/navigation",
                         "/admin/settings/general",
                         "/admin/settings/shipping",
                         "/admin/location",

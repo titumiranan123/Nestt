@@ -18,6 +18,8 @@ import {
 import { MegaMenu } from "./MegaMenu";
 import { MobileMenu } from "./MobileMenu";
 import { navigationItems } from "./navigation-data";
+import { DynamicMegaMenu, DynamicMobileMenu } from "./DynamicNavigation";
+import { isNavigationItem, navigationHref, type PublicNavigationItem } from "./public-navigation";
 import { useCart } from "@/components/cart/CartProvider";
 
 export function Navbar() {
@@ -55,6 +57,7 @@ function NavbarContent({ overHero = false, productListing = false, showroomPage 
     : showroomPage
       ? "sticky border-b border-[#ece4da] bg-[#fffcf8] text-[#241c16]"
       : `sticky border-b bg-white text-[#252522] ${productListing ? "border-[#e5e5ea]" : "border-[#e9e7e2]"}`;
+  const [dynamicItems, setDynamicItems] = useState<PublicNavigationItem[] | null>(null);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -66,9 +69,21 @@ function NavbarContent({ overHero = false, productListing = false, showroomPage 
   const searchInput = useRef<HTMLInputElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeItem = navigationItems.find((item) => item.id === activeMenu);
-  const desktopItems = showroomPage
+  const activeDynamicItem = dynamicItems?.find((item) => item.id === activeMenu);
+  const desktopItems = dynamicItems ? dynamicItems.map(item => ({ id: item.id, label: item.label, href: navigationHref(item) })) : showroomPage
     ? navigationItems.filter(({ id }) => id !== "popular" && id !== "more")
     : navigationItems;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/navigation", { cache: "no-store", signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error("Navigation unavailable");
+      const body: unknown = await response.json();
+      if (!body || typeof body !== "object" || !("items" in body) || !Array.isArray(body.items) || !body.items.every(item => isNavigationItem(item))) throw new Error("Invalid navigation");
+      if (!controller.signal.aborted) setDynamicItems(body.items);
+    }).catch(() => { /* Keep the existing navigation when the API is unavailable. */ });
+    return () => controller.abort();
+  }, []);
   const matches = (searchProducts ?? []).filter((product) =>
     `${product.name} ${product.category?.name ?? ""}`
       .toLowerCase()
@@ -256,9 +271,9 @@ function NavbarContent({ overHero = false, productListing = false, showroomPage 
 
         <nav
           aria-label="Main navigation"
-          className={`hidden h-full items-center ${showroomPage ? "absolute left-1/2 -translate-x-1/2 gap-9 xl:flex" : designNav ? "absolute left-1/2 -translate-x-1/2 min-[1340px]:flex" : "mx-auto gap-5 xl:flex min-[1400px]:gap-7"}`}
+          className={`hidden h-full items-center ${showroomPage ? "absolute left-1/2 -translate-x-1/2 gap-9 xl:flex" : designNav ? "absolute left-1/2 -translate-x-1/2 xl:flex" : "mx-auto gap-5 xl:flex min-[1400px]:gap-7"}`}
         >
-          {desktopItems.map((item) => showroomPage || item.id === "showrooms" ? (
+          {desktopItems.map((item) => !dynamicItems && (showroomPage || item.id === "showrooms") ? (
             <Link
               key={item.id}
               id={`navigation-${item.id}`}
@@ -285,7 +300,7 @@ function NavbarContent({ overHero = false, productListing = false, showroomPage 
               onPointerEnter={(event) => {
                 if (event.pointerType === "mouse") openMenu(item.id);
               }}
-              onClick={() => openMenu(item.id)}
+              onClick={() => activeMenu === item.id ? setActiveMenu(null) : openMenu(item.id)}
               onKeyDown={(event) => {
                 if (event.key === "ArrowDown") {
                   event.preventDefault();
@@ -367,7 +382,7 @@ function NavbarContent({ overHero = false, productListing = false, showroomPage 
               setSearchOpen(false);
               setActiveMenu(null);
             }}
-            className={`flex size-10 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-[#f15a22] ${showroomPage ? "order-3 xl:hidden" : designNav ? "min-[1340px]:hidden" : "xl:hidden"} ${iconHover}`}
+            className={`flex size-10 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-[#f15a22] ${showroomPage ? "order-3 xl:hidden" : designNav ? "xl:hidden" : "xl:hidden"} ${iconHover}`}
           >
             {mobileMenuOpen ? (
               <span className="text-3xl">×</span>
@@ -378,14 +393,15 @@ function NavbarContent({ overHero = false, productListing = false, showroomPage 
         </div>
       </div>
 
-      {activeItem && (
+      {activeDynamicItem && <DynamicMegaMenu item={activeDynamicItem} onNavigate={closeNavigation} />}
+      {!dynamicItems && activeItem && (
         <MegaMenu
           key={activeItem.id}
           item={activeItem}
           onNavigate={closeNavigation}
         />
       )}
-      {mobileMenuOpen && <MobileMenu onNavigate={closeNavigation} />}
+      {mobileMenuOpen && (dynamicItems ? <DynamicMobileMenu items={dynamicItems} onNavigate={closeNavigation} /> : <MobileMenu onNavigate={closeNavigation} />)}
 
       {(activeMenu || mobileMenuOpen) && (
         <div

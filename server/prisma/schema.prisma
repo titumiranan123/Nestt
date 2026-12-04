@@ -434,11 +434,59 @@ model Category {
   parent          Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   children        Category[] @relation("CategoryTree")
   products        Product[]
+  navigationItems NavigationItem[]
 
   @@index([parentId])
   @@index([isPublished])
   @@index([deletedAt])
   @@map("categories")
+}
+
+enum NavigationItemType {
+  CATEGORY
+  PAGE
+  CUSTOM_URL
+}
+
+model NavigationMenu {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        String           @db.VarChar(100)
+  location    String           @unique @db.VarChar(50)
+  isPublished Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  items       NavigationItem[]
+
+  @@map("navigation_menus")
+}
+
+model NavigationItem {
+  id                 String             @id @default(uuid()) @db.Uuid
+  menuId             String             @db.Uuid
+  parentId           String?            @db.Uuid
+  label              String             @db.VarChar(100)
+  type               NavigationItemType
+  categoryId         String?            @db.Uuid
+  url                String?            @db.VarChar(2000)
+  sortOrder          Float              @default(0)
+  isVisible          Boolean            @default(true)
+  openInNewTab       Boolean            @default(false)
+  featureImage       String?            @db.VarChar(2000)
+  featureTitle       String?            @db.VarChar(160)
+  featureDescription String?            @db.Text
+  featureButtonText  String?            @db.VarChar(100)
+  featureUrl         String?            @db.VarChar(2000)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  menu               NavigationMenu     @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  parent             NavigationItem?    @relation("NavigationTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children           NavigationItem[]   @relation("NavigationTree")
+  category           Category?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([menuId, parentId, sortOrder])
+  @@index([parentId])
+  @@index([categoryId])
+  @@map("navigation_items")
 }
 
 model Attribute {

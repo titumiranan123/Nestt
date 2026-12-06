@@ -37,13 +37,13 @@ export function HomePageNewsletterForm({ footer = false }: { footer?: boolean })
           <label className="sr-only" htmlFor={inputId}>{email ? "Email address" : "Mobile phone number"}</label>
           <input id={inputId} key={mode} type={email ? "email" : "tel"} autoComplete={email ? "email" : "tel"} required
             placeholder={footer ? "Enter email" : email ? "Enter your email address" : "Enter your mobile number"}
-            className={footer ? "min-w-0 flex-1 text-xs text-white placeholder:text-white/40" : "min-w-0 flex-1 text-sm text-[#191919] outline-none placeholder:text-[#727272]"} />
+            className={footer ? "min-w-0 flex-1 text-sm text-white placeholder:text-white/40" : "min-w-0 flex-1 text-sm text-[#191919] outline-none placeholder:text-[#727272]"} />
         </div>
         <button type="submit" className="h-9 shrink-0 cursor-pointer bg-[#f15a22] px-4 text-base font-semibold leading-6 text-white hover:bg-[#d74a15] sm:min-w-[126px]">
           Subscribe
         </button>
       </form>
-      {status && <p role="status" className={footer ? "mt-2 text-xs text-white/80" : "text-xs text-[#575757]"}>{status}</p>}
+      {status && <p role="status" className={footer ? "mt-2 text-sm text-white/80" : "text-xs text-[#575757]"}>{status}</p>}
     </div>
   );
 }

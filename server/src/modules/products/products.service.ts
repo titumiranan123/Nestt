@@ -50,7 +50,7 @@ export const storefrontProductCardSelect = {
     orderBy: [{ isDefault: 'desc' }, { sortOrder: 'asc' }, { name: 'asc' }],
     take: 1,
     select: {
-      id: true, name: true, price: true, isDefault: true,
+      id: true, name: true, slug: true, price: true, isDefault: true,
       media: {
         where: { type: { not: 'video' } },
         orderBy: [{ isPrimary: 'desc' }, { displayOrder: 'asc' }, { createdAt: 'asc' }],
@@ -279,6 +279,15 @@ export class ProductsService {
       take: 3,
       select: storefrontProductCardSelect,
     });
+  }
+
+  async getPublicByVariantSlug(slug: string) {
+    const variant = await this.db.productVariant.findFirst({
+      where: { slug, status: 'active', deletedAt: null, product: { status: 'active', deletedAt: null } },
+      select: { product: { select: { slug: true } } },
+    });
+    if (!variant) throw new NotFoundException('Variant not found');
+    return this.getPublicBySlug(variant.product.slug);
   }
 
   async getPublicBySlug(slug: string) {

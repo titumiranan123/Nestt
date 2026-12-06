@@ -45,6 +45,12 @@ export class ProductsPublicController {
     return this.recommendations.list(slug, variantId);
   }
 
+  @Get('variants/:slug')
+  @CachePublic('catalog', 20)
+  getVariant(@Param('slug') slug: string) {
+    return this.products.getPublicByVariantSlug(slug);
+  }
+
   @Get(':slug')
   @CachePublic('catalog', 20)
   get(@Param('slug') slug: string) {

@@ -68,7 +68,7 @@ export const navigationItems: NavigationItem[] = [
   {
     id: "more", label: "More", href: "/#more",
     groups: [
-      { title: "Explore Nestt", links: [ { label: "Our furniture", href: "/#products" }, { label: "Room inspiration", href: "/#rooms" }, { label: "The Design Circle", href: "/#newsletter" } ] },
+      { title: "Explore Nestt", links: [ { label: "Our story", href: "/about" }, { label: "The Nestt Journal", href: "/blog" }, { label: "Our furniture", href: "/#products" }, { label: "The Design Circle", href: "/#newsletter" } ] },
       { title: "Let’s find your fit", links: [ { label: "Find your style", href: "/#more", description: "Furniture that feels right for you" }, { label: "Contact us", href: "mailto:hello@nestt.home", description: "We’re here to help" }, { label: "See what’s new", href: "/#fresh-arrivals", description: "Fresh designs for everyday living" } ] },
     ],
     feature: { image: "/assets/hero/nestt-hero-living.png", eyebrow: "A home that feels like you", title: "Good design starts with a conversation.", description: "Stay inspired with new ideas and collections.", cta: "Join the Design Circle", href: "/#newsletter" },

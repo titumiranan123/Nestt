@@ -33,6 +33,10 @@
 }
 
 @layer components {
+  .sectionarea {
+    @apply mx-auto w-full max-w-[1920px] px-5;
+  }
+
   .storefront-section-title {
     font-size: clamp(28px, 8.25vw, 32px);
     line-height: 1.2;

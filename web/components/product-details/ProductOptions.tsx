@@ -63,7 +63,6 @@ export function ProductOptions({
       }
       if (best) onChange(best.id);
     }
-    setOpenGroup(null);
   }
 
   const rows = needsVariantSelector
@@ -78,40 +77,26 @@ export function ProductOptions({
   return rows.map(({ id, label, selectedId, choices }, index) => {
     const isOpen = openGroup === id;
     const selectedChoice = choices.find((choice) => choice.id === selectedId);
-    const swatches = choices.filter((choice) => choice.image || choice.swatch);
-
     return (
-      <div key={id} className={`border-b border-[#e5e5ea] py-2.5 ${swatches.length ? "lg:py-[18px]" : index === 0 ? "lg:pb-4 lg:pt-0" : "lg:py-2"}`}>
+      <div key={id} className={`border-b border-[#e5e5ea] py-4 ${index === 0 ? "lg:pt-0" : ""}`}>
         <button type="button" aria-expanded={isOpen} onClick={() => setOpenGroup(isOpen ? null : id)}
-          className="flex min-h-9 w-full cursor-pointer items-center text-left text-sm font-semibold leading-5 hover:text-[#b2421b] lg:min-h-5 lg:text-base">
-          <span className="flex-1">{label} <span className="ml-1 text-[11px] font-normal text-[#737373] lg:text-xs">{choices.length} {choices.length === 1 ? "Option" : "Options"}</span></span>
+          className="flex min-h-9 w-full cursor-pointer items-center text-left text-base font-semibold leading-6 hover:text-[#b2421b] lg:min-h-5 lg:text-lg">
+          <span className="flex-1">{label} <span className="ml-1 text-sm font-normal text-[#737373]">{choices.length} {choices.length === 1 ? "Option" : "Options"}</span></span>
           <PlusIcon className={`size-5 text-[#505050] transition-transform ${isOpen ? "rotate-45" : ""}`} />
         </button>
-        <div className="flex min-h-5 flex-col items-start justify-between gap-2 text-sm leading-5 text-[#303030] lg:flex-row">
-          <span>{selectedChoice?.label}</span>
-          {!!swatches.length && <div className="min-w-0 lg:shrink-0">
-            <button type="button" aria-expanded={isOpen} aria-label={`More ${label} options`}
-              onClick={() => setOpenGroup(isOpen ? null : id)} className="block min-h-7 cursor-pointer text-xs leading-[18px] text-[#737373] hover:underline lg:min-h-0">
-              +more options
-            </button>
-            <div className="mt-0.5 flex flex-wrap gap-1 lg:max-w-32 lg:gap-px">
-              {swatches.map((choice) => (
-                <button key={choice.id} type="button" onClick={() => choose(id, choice.id)}
-                  aria-label={`Select ${label}: ${choice.label}`} aria-pressed={selectedId === choice.id}
-                  className="group grid size-9 cursor-pointer place-items-center hover:bg-[#f5f5f5] lg:size-[15px]">
-                  <span className="size-6 group-aria-pressed:outline group-aria-pressed:outline-offset-[-1px] group-aria-pressed:outline-[#222] lg:size-full"
-                    style={{ backgroundColor: choice.swatch ?? "#efeee9" }}>
-                    {choice.image && <img src={choice.image} alt="" className="size-full object-cover" />}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>}
-        </div>
-        {isOpen && <div className="mt-2 flex flex-wrap gap-1.5">
+        {!isOpen && selectedChoice && <div className="mt-2 flex items-center gap-2 text-base leading-6 text-[#303030]">
+          {(selectedChoice.swatch || selectedChoice.image) && <span className="size-5 shrink-0 overflow-hidden rounded-sm border border-black/15" style={{ backgroundColor: selectedChoice.swatch ?? "#efeee9" }}>
+            {selectedChoice.image && <img src={selectedChoice.image} alt="" className="size-full object-cover" />}
+          </span>}
+          <span>{selectedChoice.label}</span>
+        </div>}
+        {isOpen && <div role="group" aria-label={`${label} options`} className="mt-3 flex flex-wrap gap-2">
           {choices.map((choice) => (
             <button type="button" key={choice.id} aria-pressed={selectedId === choice.id} onClick={() => choose(id, choice.id)}
-              className="min-h-9 cursor-pointer border border-[#ddd] px-2 py-1 text-xs hover:border-[#999] aria-pressed:border-[#f15a22] aria-pressed:text-[#a93917] lg:min-h-0 lg:text-[11px]">
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded border border-[#ddd] bg-white px-3 py-2 text-sm text-[#303030] transition-colors hover:border-[#999] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f15a22] aria-pressed:border-[#f15a22] aria-pressed:bg-[#fff7f3] aria-pressed:font-semibold aria-pressed:text-[#a93917]">
+              {(choice.swatch || choice.image) && <span className="size-5 shrink-0 overflow-hidden rounded-sm border border-black/15" style={{ backgroundColor: choice.swatch ?? "#efeee9" }}>
+                {choice.image && <img src={choice.image} alt="" className="size-full object-cover" />}
+              </span>}
               {choice.label}
             </button>
           ))}

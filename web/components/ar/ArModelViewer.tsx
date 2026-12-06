@@ -8,6 +8,7 @@ type ModelViewerElement = HTMLElement & {
   canActivateAR: boolean;
   activateAR(): Promise<void>;
 };
+export type ArFailure = "unsupported" | "load";
 
 function useModelViewer() {
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
@@ -31,8 +32,18 @@ function useModelViewer() {
 }
 
 export function ArModelViewer({ asset }: { asset: ArAsset }) {
-  return <ProductModelViewer src={getArAssetUrl(asset)} iosSrc={asset.usdzUrl} name={asset.name}
-    allowAR={asset.placement !== "ceiling"} placement={asset.placement === "wall" ? "wall" : "floor"} />;
+  const [failure, setFailure] = useState<ArFailure | null>(null);
+  if (asset.placement === "ceiling" || failure) {
+    return <div role="status" className="grid min-h-[360px] place-content-center gap-4 bg-[#f4f1eb] p-8 text-center text-sm">
+      <p>{failure === "load" ? "The AR model could not be loaded. Check your connection and try again." : "AR is not supported on this device."}</p>
+      {failure === "load" && <button type="button" className="underline" onClick={() => setFailure(null)}>Try again</button>}
+    </div>;
+  }
+  return <div className="grid min-h-[360px] place-items-center bg-[#f4f1eb]">
+    <ProductRoomButton src={getArAssetUrl(asset)} iosSrc={asset.usdzUrl}
+      placement={asset.placement} onUnavailable={setFailure}
+      className="bg-[#f15a22] px-5 py-3 font-semibold text-white">Place in your room</ProductRoomButton>
+  </div>;
 }
 
 export function ProductRoomButton({ src, iosSrc, placement = "floor", className, onUnavailable, children }: {
@@ -40,7 +51,7 @@ export function ProductRoomButton({ src, iosSrc, placement = "floor", className,
   iosSrc?: string;
   placement?: "floor" | "wall";
   className: string;
-  onUnavailable: () => void;
+  onUnavailable: (reason: ArFailure) => void;
   children: ReactNode;
 }) {
   const status = useModelViewer();
@@ -56,7 +67,7 @@ export function ProductRoomButton({ src, iosSrc, placement = "floor", className,
       if (!attempted.current) return;
       attempted.current = false;
       setOpening(false);
-      onUnavailable();
+      onUnavailable("load");
     }
 
     function handleARStatus(event: Event) {
@@ -74,14 +85,14 @@ export function ProductRoomButton({ src, iosSrc, placement = "floor", className,
   function openRoom() {
     const viewer = viewerRef.current;
     if (!viewer?.canActivateAR) {
-      onUnavailable();
+      onUnavailable(status === "failed" ? "load" : "unsupported");
       return;
     }
 
     setOpening(true);
     attempted.current = true;
     // Native viewers require activation within the original tap handler.
-    void viewer.activateAR().catch(() => { attempted.current = false; onUnavailable(); }).finally(() => setOpening(false));
+    void viewer.activateAR().catch(() => { attempted.current = false; onUnavailable("load"); }).finally(() => setOpening(false));
   }
 
   return (
@@ -114,6 +125,9 @@ export function ProductModelViewer({ src, iosSrc, name, allowAR, placement = "fl
   const viewerRef = useRef<ModelViewerElement>(null);
   const [arFailed, setArFailed] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [slow, setSlow] = useState(false);
+  const [modelLoaded, setModelLoaded] = useState(false);
   const containerClass = `h-full bg-[#f4f1eb] ${fillContainer ? "min-h-0" : "min-h-[360px]"}`;
 
   useEffect(() => {
@@ -121,20 +135,31 @@ export function ProductModelViewer({ src, iosSrc, name, allowAR, placement = "fl
     if (!viewer) return;
 
     const handleModelError = () => setLoadError(true);
+    const handleLoad = () => setModelLoaded(true);
     const handleArStatus = (event: Event) => {
       setArFailed((event as CustomEvent<{ status: string }>).detail.status === "failed");
     };
     viewer.addEventListener("ar-status", handleArStatus);
     viewer.addEventListener("error", handleModelError);
+    viewer.addEventListener("load", handleLoad);
 
     return () => {
       viewer.removeEventListener("ar-status", handleArStatus);
       viewer.removeEventListener("error", handleModelError);
+      viewer.removeEventListener("load", handleLoad);
     };
-  }, [status]);
+  }, [status, retry, src]);
+
+  useEffect(() => {
+    setLoadError(false);
+    setSlow(false);
+    setModelLoaded(false);
+    const timer = window.setTimeout(() => setSlow(true), 8000);
+    return () => window.clearTimeout(timer);
+  }, [src, retry]);
 
   if (status === "failed" || loadError) {
-    return <div role="alert" className={`${containerClass} grid place-items-center p-8 text-center text-sm text-[#655f55]`}>The 3D model could not be loaded. Please try again.</div>;
+    return <div role="alert" className={`${containerClass} grid place-content-center gap-3 p-8 text-center text-sm text-[#655f55]`}><p>The 3D model could not be loaded. Check your connection and try again.</p><button type="button" className="underline" onClick={() => { if (status === "failed") window.location.reload(); else { setLoadError(false); setRetry((value) => value + 1); } }}>Try again</button></div>;
   }
 
   if (status === "loading") {
@@ -145,6 +170,7 @@ export function ProductModelViewer({ src, iosSrc, name, allowAR, placement = "fl
     "model-viewer",
     {
       ref: viewerRef,
+      key: `${src}-${retry}`,
       src,
       alt: `${name} 3D model`,
       ...(allowAR ? {
@@ -176,6 +202,7 @@ export function ProductModelViewer({ src, iosSrc, name, allowAR, placement = "fl
   return (
     <div className={`relative ${containerClass}`}>
       {viewer}
+      {!modelLoaded && <p className="absolute left-3 top-3 rounded bg-white/85 px-2 py-1 text-xs" aria-live="polite">{slow ? "Still loading the model. Please check your connection." : "Loading model…"}</p>}
       <p aria-live="polite" className={`pointer-events-none absolute right-3 max-w-[calc(100%-1.5rem)] rounded bg-white/85 px-2 py-1 text-right text-xs text-[#655f55] ${allowAR ? "top-3" : "bottom-2"}`}>
         {arFailed ? "AR could not start. You can still rotate the 3D model." : "Drag or swipe to rotate the model."}
       </p>

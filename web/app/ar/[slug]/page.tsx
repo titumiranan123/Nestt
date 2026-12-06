@@ -1,3 +1,4 @@
+import { SiteLoadingSignal } from "@/components/shared/SiteProgress";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default function ArAssetRoute({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ from?: string }> }) {
   return (
-    <Suspense fallback={<div className="grid min-h-screen place-items-center bg-[#faf9f6] text-sm text-[#706c64]">Loading room model…</div>}>
+    <Suspense fallback={<SiteLoadingSignal />}>
       <ArAssetContent params={params} searchParams={searchParams} />
     </Suspense>
   );

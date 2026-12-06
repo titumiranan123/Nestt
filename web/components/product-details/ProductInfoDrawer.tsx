@@ -2,21 +2,24 @@
 
 import { useEffect, useRef, useState } from "react";
 import { showProductModal } from "@/components/shared/product-modal";
-import { catalogImageUrl, type ProductSpecification } from "@/lib/catalog";
+import type { ProductDetail, ProductSpecification } from "@/lib/catalog";
+import { CareAndAssembly, ProductSpecifications } from "./ProductInfoContent";
 
-export type ProductInfoSection = "Description" | "Features" | "Specifications";
+export type ProductInfoSection = "Description" | "Features" | "Specifications" | "Care & Assembly";
 
 export function ProductInfoDrawer({
   activeInfo,
   description,
   features,
   specification,
+  product,
   onClose,
 }: {
   activeInfo: ProductInfoSection | null;
   description?: string | null;
   features: string[];
   specification: ProductSpecification;
+  product: ProductDetail;
   onClose: () => void;
 }) {
   const [isClosing, setIsClosing] = useState(false);
@@ -57,7 +60,7 @@ export function ProductInfoDrawer({
       onClick={(event) => { if (event.target === event.currentTarget) requestClose(); }}
       className="product-modal product-info-dialog fixed inset-0 m-0 h-full max-h-none w-full max-w-none border-0 bg-transparent p-0 text-[#222] backdrop:bg-black/40"
     >
-      <aside className={`product-info-drawer ml-auto flex h-full w-[min(420px,92%)] flex-col bg-white shadow-2xl ${isClosing ? "product-info-drawer--closing" : ""}`}>
+      <aside className={`product-info-drawer ml-auto flex h-full w-[min(560px,92%)] flex-col bg-white shadow-2xl ${isClosing ? "product-info-drawer--closing" : ""}`}>
         <header className="flex min-h-[64px] shrink-0 items-center justify-between border-b border-[#e9e9e9] px-6">
           <h2 id="product-info-title" className="text-[18px] font-semibold">{activeInfo}</h2>
           <button
@@ -71,32 +74,16 @@ export function ProductInfoDrawer({
           </button>
         </header>
         <div role="region" aria-labelledby="product-info-title" tabIndex={0}
-          className="product-modal-scroll px-6 py-6 text-[13px] leading-6 text-[#5f5f5f]">
+          className="product-modal-scroll px-6 py-6 text-[18px] leading-7 text-[#5f5f5f]">
           {activeInfo === "Description" && <p className="whitespace-pre-line">{description}</p>}
           {activeInfo === "Features" && <ul className="list-disc space-y-2 pl-5">
             {features.map((feature) => <li key={feature}>{feature}</li>)}
           </ul>}
           {activeInfo === "Specifications" && <ProductSpecifications specification={specification} />}
+          {activeInfo === "Care & Assembly" && <CareAndAssembly product={product} />}
         </div>
       </aside>
     </dialog>
   );
 }
 
-function ProductSpecifications({ specification }: { specification: ProductSpecification }) {
-  const image = catalogImageUrl(specification.image);
-
-  return (
-    <>
-      {image && <img src={image} alt="Product specification diagram" className="mb-4 h-auto w-full" />}
-      {!!specification.specs?.length && <dl className="divide-y divide-[#ededed]">
-        {specification.specs.map(({ id, label, value }) => (
-          <div key={id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-4 py-3">
-            <dt className="text-[#777]">{label}</dt>
-            <dd className="font-medium text-[#333]">{value}</dd>
-          </div>
-        ))}
-      </dl>}
-    </>
-  );
-}

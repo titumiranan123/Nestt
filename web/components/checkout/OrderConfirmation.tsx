@@ -11,8 +11,9 @@ import type { CustomerOrder } from "@/lib/account/types";
 import { CheckoutResult } from "./CheckoutResult";
 import { CheckoutInvoiceButton } from "./CheckoutInvoiceButton";
 import { readPendingOrder, storePendingOrder } from "./checkout-session";
+import { SiteLoadingSignal } from "@/components/shared/SiteProgress";
 
-const pendingAction = "inline-flex min-h-11 items-center justify-center px-4 text-center text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 max-sm:w-full";
+const pendingAction = "inline-flex min-h-11 items-center justify-center px-4 text-center text-sm font-semibold sm:text-base transition-colors disabled:cursor-not-allowed disabled:opacity-50 max-sm:w-full";
 const pendingSecondary = `${pendingAction} border border-[#e7e5e0] enabled:hover:bg-[#f8f6f2] enabled:active:bg-[#eee9df]`;
 
 function orderOutcome(order: CustomerOrder): PaymentOutcome {
@@ -75,11 +76,13 @@ export function OrderConfirmation({ id, expected, addressSaveFailed }: { id: str
     }
   }
 
+  if (!order && !failure) return <SiteLoadingSignal />;
+
   if (!order) {
     return <main className="mx-auto max-w-lg px-4 py-20 text-center">
-      <h1 className="storefront-section-title font-semibold">
+      <h1 className="text-[28px] leading-tight font-semibold sm:text-4xl lg:text-[40px]">
         {failure === 401 ? "Sign in to view your order" : failure === 404 ? "Order not found" :
-          failure ? "Couldn’t load the order confirmation" : "Loading order…"}
+          "Couldn’t load the order confirmation"}
       </h1>
       {failure && <Link className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-[#af3b17] underline hover:text-[#843213]"
         href={failure === 401 ? authHref("/login", `/checkout/${expected}/${id}`) : "/account/orders"}>
@@ -92,7 +95,7 @@ export function OrderConfirmation({ id, expected, addressSaveFailed }: { id: str
   if (outcome === "pending") {
     return <main className="mx-auto max-w-lg px-4 py-20">
       <section className="border border-[#e7e5e0] bg-white p-4 wrap-anywhere sm:p-6">
-        <h1 className="storefront-section-title font-semibold">{expected === "cancelled" ? "Payment cancellation pending" : "Payment outcome pending"}</h1>
+        <h1 className="text-[28px] leading-tight font-semibold sm:text-4xl lg:text-[40px]">{expected === "cancelled" ? "Payment cancellation pending" : "Payment outcome pending"}</h1>
         <p className="mt-2 text-base leading-6 text-[#666]">SSLCommerz is still confirming the outcome for order {order.code}.</p>
         <p className="mt-4 text-xl font-semibold">{money(order.total)}</p>
         <div className="mt-5 flex flex-wrap gap-3">
@@ -107,7 +110,7 @@ export function OrderConfirmation({ id, expected, addressSaveFailed }: { id: str
           {(expected === "failed" || expected === "cancelled") && <CheckoutInvoiceButton {...invoice}
             className={pendingSecondary} />}
         </div>
-        {notice && <p role="status" className="mt-3 text-sm text-[#666]">{notice}</p>}
+        {notice && <p role="status" className="mt-3 text-sm leading-6 text-[#666] sm:text-base">{notice}</p>}
         <Link href={`/account/orders/${order.id}`} className="mt-5 inline-flex min-h-11 items-center text-sm text-[#af3b17] underline hover:text-[#843213]">View order</Link>
       </section>
     </main>;

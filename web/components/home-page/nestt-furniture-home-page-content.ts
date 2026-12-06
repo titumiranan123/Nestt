@@ -15,8 +15,8 @@ export const homePageRoomLinks = [
 ];
 
 export const homePageExperienceCards: HomePageImageCard[] = [
-  { label: "VR Showroom", title: "Step Into Your Dream Home", description: "Explore an immersive virtual showroom from anywhere.", image: "/assets/figma-home/feature-showroom.png", action: "Explore", href: "#showrooms" },
-  { label: "Augmented Reality", title: "See It in Your Space", description: "Visualize furniture in your room before making a decision.", image: "/assets/figma-home/feature-ar.png", action: "Try AR", href: "/room-planner" },
+  { label: "VR Showroom", title: "Step Into Your Dream Home", description: "Explore and design a virtual room from anywhere.", image: "/assets/figma-home/feature-showroom.png", action: "Explore", href: "/home-design" },
+  { label: "Augmented Reality", title: "See It in Your Space", description: "Visualize furniture in your room before making a decision.", image: "/assets/figma-home/feature-ar.png", action: "Try AR", href: "/home-design" },
 ];
 
 export const homePageFitSpaces = [

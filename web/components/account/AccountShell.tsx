@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NesttFurnitureHomePageFooter } from "@/components/home-page/NesttFurnitureHomePageFooter";
+import { HomePageUserIcon } from "@/components/home-page/nestt-furniture-home-page-icons";
 import { useCart } from "@/components/cart/CartProvider";
 import { useAccount } from "./AccountProvider";
 import { Icon, Modal } from "./ui";
@@ -25,6 +26,27 @@ export function AccountShell({ children }: { children: ReactNode }) {
   const { state, session, loadError, reload, busy, toast, dismissToast, signOut } = useAccount();
   const { openCart } = useCart();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileDrawer = useRef<HTMLDivElement>(null);
+  const mobileTrigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => setMobileMenuOpen(false), [path]);
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    mobileDrawer.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { setMobileMenuOpen(false); mobileTrigger.current?.focus(); }
+      if (event.key !== "Tab") return;
+      const focusable = mobileDrawer.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])');
+      if (!focusable?.length) return;
+      const first = focusable[0], last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = previousOverflow; document.removeEventListener("keydown", onKey); };
+  }, [mobileMenuOpen]);
   const openBagFromLink = params.get("bag") === "1";
   useEffect(() => {
     if (openBagFromLink) openCart();
@@ -73,12 +95,16 @@ export function AccountShell({ children }: { children: ReactNode }) {
           </main>
         ) : (
           <div className="account-layout">
+            <button ref={mobileTrigger} type="button" className="account-mobile-menu-trigger" aria-expanded={mobileMenuOpen} aria-controls="account-mobile-drawer" onClick={() => setMobileMenuOpen(true)}>
+              <span>{state.profile.name}</span>
+              <span className="account-mobile-menu-icon"><HomePageUserIcon className="size-5" /></span>
+            </button>
             <aside className="account-sidebar">
               <div className="account-identity">
                 <span className="account-avatar">{initials}</span>
                 <div><h2>{state.profile.name}</h2><p>{state.profile.phone || state.profile.email}</p></div>
               </div>
-              <nav aria-label="Account navigation">
+              <nav id="account-navigation" aria-label="Account navigation">
                 {links.map((link) => (
                   <Link key={link.href} href={link.href}
                     className={active?.href === link.href ? "active" : ""}
@@ -108,6 +134,19 @@ export function AccountShell({ children }: { children: ReactNode }) {
         )}
 
       </div>
+      {mobileMenuOpen && session === "signed-in" && (
+        <div className="account-mobile-overlay">
+          <div className="account-mobile-backdrop" onClick={() => { setMobileMenuOpen(false); mobileTrigger.current?.focus(); }} />
+          <div ref={mobileDrawer} id="account-mobile-drawer" className="account-mobile-drawer" role="dialog" aria-modal="true" aria-labelledby="account-mobile-title">
+            <div className="account-mobile-header"><h2 id="account-mobile-title">Profile</h2><button type="button" aria-label="Close profile menu" onClick={() => { setMobileMenuOpen(false); mobileTrigger.current?.focus(); }}>×</button></div>
+            <div className="account-mobile-profile"><span className="account-mobile-avatar">{initials}</span><strong>{state.profile.name}</strong><span>{state.profile.phone || state.profile.email}</span></div>
+            <nav className="account-mobile-links" aria-label="Account navigation">
+              {links.map((link) => <Link key={link.href} href={link.href} onClick={() => setMobileMenuOpen(false)} className={active?.href === link.href ? "active" : ""} aria-current={active?.href === link.href ? "page" : undefined}><Icon name={link.icon} /><span>{link.label}</span></Link>)}
+            </nav>
+            <button className="account-mobile-signout" disabled={busy} onClick={() => { setMobileMenuOpen(false); setConfirmSignOut(true); }}><Icon name="logout" /> Sign out</button>
+          </div>
+        </div>
+      )}
       <NesttFurnitureHomePageFooter />
       {toast && (
         <div className="account-toast" role={toast.error ? "alert" : "status"}>

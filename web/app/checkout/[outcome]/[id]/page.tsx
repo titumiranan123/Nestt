@@ -1,3 +1,4 @@
+import { SiteLoadingSignal } from "@/components/shared/SiteProgress";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { OrderConfirmation } from "@/components/checkout/OrderConfirmation";
@@ -5,7 +6,7 @@ import { OrderConfirmation } from "@/components/checkout/OrderConfirmation";
 export const metadata = { title: "Checkout result", robots: { index: false, follow: false } };
 
 export default function Page(props: PageProps<"/checkout/[outcome]/[id]">) {
-  return <Suspense fallback={<p className="p-8 text-center text-sm">Loading order…</p>}>
+  return <Suspense fallback={<SiteLoadingSignal />}>
     <Result {...props} />
   </Suspense>;
 }

@@ -31,26 +31,14 @@ export function ArAssetPage({ asset, fromProduct = false }: { asset: ArAsset; fr
             <p className="mt-4 text-base leading-6 text-[#706c64] wrap-anywhere">{asset.description}</p>
             <p className="mt-3 text-sm text-[#706c64]">Model X × Y × Z: {asset.dimensionsMm.join(" × ")} mm</p>
             <div className="mt-7 space-y-3 border-y border-[#e9e6e0] py-5 text-sm leading-5 text-[#625e56]">
-              <p><strong className="text-[#33312c]">3D preview:</strong> drag or swipe to rotate; pinch or scroll to zoom.</p>
-              <p><strong className="text-[#33312c]">Placement</strong> {asset.placement === "floor" ? "Choose “Place in your room” on a supported phone." : asset.placement === "wall" ? "Choose “Place on your wall” on a supported Android device." : "Rotate and zoom the ceiling model in 3D."}</p>
+              <p><strong className="text-[#33312c]">Camera AR:</strong> {asset.placement === "ceiling" ? "Ceiling placement is not supported." : "On a supported phone, tap “Place in your room” to view this item through your camera."}</p>
               {!asset.variantId && <p>This sample is available for layout previews.</p>}
             </div>
             <div className="mt-7 flex flex-wrap gap-3">
-              {asset.placement === "floor" && <a href={`nestt://ar?asset=${encodeURIComponent(asset.slug)}`} className={`${action} bg-[#f15a22] text-white hover:bg-[#d74a15] active:bg-[#ba4317]`}>Open in Nestt app</a>}
-              {asset.placement === "floor" && asset.variantId && <Link href={`/room-planner?variant=${encodeURIComponent(asset.variantId)}`} className={secondaryAction}>Open in room planner</Link>}
               {productPath && <Link href={productPath} className={secondaryAction}>View product</Link>}
               <Link href={fromProduct ? "/ar?from=product-details" : "/ar"} className={secondaryAction}>Explore other models</Link>
               {asset.sourceUrl && <a href={asset.sourceUrl} target="_blank" rel="noreferrer" className={secondaryAction}>View source</a>}
             </div>
-            {asset.placement === "floor" && <div className="mt-5 border border-[#e9e5de] bg-[#faf9f6] p-4 text-sm leading-5 text-[#625e56] wrap-anywhere">
-              <p className="font-semibold text-[#24231f]">Continue with this model after installing</p>
-              <p className="mt-1">Install Nestt AR, return to this page, then tap Open in Nestt app. You can also scan the same QR again to open {asset.name} in camera AR.</p>
-              <div className="mt-3 flex flex-wrap gap-4 font-semibold text-[#8a4b37]">
-                {process.env.ANDROID_STORE_URL && <a href={process.env.ANDROID_STORE_URL} className="underline underline-offset-4">Install for Android</a>}
-                {process.env.IOS_STORE_URL && <a href={process.env.IOS_STORE_URL} className="underline underline-offset-4">Install for iPhone</a>}
-              </div>
-              {!process.env.ANDROID_STORE_URL && !process.env.IOS_STORE_URL && <p className="mt-2 text-[#9d5b45]">App store links are not published yet.</p>}
-            </div>}
             <ArPhoneQr path={asset.placement === "floor" ? `/ar/${encodeURIComponent(asset.slug)}` : `/ar?preview=${encodeURIComponent(asset.slug)}`} />
           </div>
         </section>

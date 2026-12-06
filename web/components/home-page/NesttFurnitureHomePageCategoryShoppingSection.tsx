@@ -39,8 +39,8 @@ export async function NesttFurnitureHomePageCategoryShoppingSection({ designPrev
   ];
 
   return (
-    <section className="bg-[#f5f5f5] px-5 pb-[64.5px] pt-16 sm:px-6" id="products" aria-labelledby="category-heading">
-      <div className="mx-auto max-w-[1392px]">
+    <section className="bg-[#f5f5f5] pb-[64.5px] pt-16" id="products" aria-labelledby="category-heading">
+      <div className="sectionarea">
         <div className="mx-auto mb-10 grid max-w-[600px] gap-[5.5px] pt-[5.5px] text-center">
           <p className="text-[12px] font-bold leading-[16.5px] tracking-[1.1px] text-[#f15a22]">BROWSE ARCHETYPES</p>
           <h2 id="category-heading" className="storefront-section-title font-semibold tracking-[-0.035em] text-[#2c292a]">Shop by Category</h2>

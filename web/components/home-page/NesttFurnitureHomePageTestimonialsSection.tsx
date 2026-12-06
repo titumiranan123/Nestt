@@ -3,7 +3,7 @@ import { HomePageDesignIcon } from "./nestt-furniture-home-page-icons";
 
 export function NesttFurnitureHomePageTestimonialsSection() {
   return (
-    <section aria-labelledby="testimonials-title" className="grid gap-8">
+    <section aria-labelledby="testimonials-title" className="sectionarea grid gap-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="grid gap-1">
           <p className="flex items-center gap-2 text-base font-bold leading-6">

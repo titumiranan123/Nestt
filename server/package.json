@@ -32,13 +32,17 @@
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
-    "test:e2e": "vitest run --config ./vitest.config.e2e.ts"
+    "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
+    "prisma:seed:navigation": "node --experimental-strip-types prisma/seed-navigation.ts",
+    "prisma:seed:hero-ads": "node --experimental-strip-types prisma/seed-hero-ads.ts",
+    "prisma:seed:blogs": "node --experimental-strip-types prisma/seed-blogs.ts",
+    "prisma:seed:get-the-look": "node --experimental-strip-types prisma/seed-get-the-look.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
     "@nestjs/core": "^12.0.1",
     "@nestjs/jwt": "^12.0.3",
-    "@nestjs/platform-express": "^12.0.1",
+    "@nestjs/platform-express": "^12.6.3",
     "@nestjs/swagger": "^12.0.4",
     "@prisma/client": "^6",
     "argon2": "^0.45.1",
@@ -72,5 +76,14 @@
     "typescript": "^6.0.2",
     "vite-tsconfig-paths": "^5.1.4",
     "vitest": "^4.1.2"
+  },
+  "overrides": {
+    "exceljs": {
+      "uuid": "^11.1.1"
+    },
+    "@prisma/config": {
+      "deepmerge-ts": "^8.0.2",
+      "effect": "^3.22.5"
+    }
   }
 }

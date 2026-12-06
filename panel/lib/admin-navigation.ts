@@ -59,6 +59,9 @@ export const sidebarMenu: AdminNavItem[] = [
   ] },
   { title: "Website", icon: "store", featureKey: "website", children: [
     { title: "Store", href: "/admin/website/store", requiredPermission: "website:read" },
+    { title: "Home Design Rooms", href: "/admin/website/rooms", requiredPermission: "website:read" },
+    { title: "Navigation Menu", href: "/admin/website/navigation", requiredPermission: "website:read" },
+    { title: "Get the Look", href: "/admin/website/get-the-look", requiredPermission: "website:read" },
   ] },
   { title: "Settings", icon: "settings", featureKey: "policy-setting", children: [
     { title: "General Settings", href: "/admin/settings/general", requiredPermission: "policy-setting:read" },

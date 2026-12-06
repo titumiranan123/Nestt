@@ -1,3 +1,4 @@
+import { SiteLoadingSignal } from "@/components/shared/SiteProgress";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ShowroomFinder } from "@/components/showrooms/ShowroomFinder";
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default function ShowroomsPage() {
-  return <Suspense fallback={<p className="showroom-shell py-8" role="status">Loading showrooms…</p>}><StoreDirectory /></Suspense>;
+  return <Suspense fallback={<SiteLoadingSignal />}><StoreDirectory /></Suspense>;
 }
 
 type PublicStore = {

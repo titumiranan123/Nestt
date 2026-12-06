@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { HomePageWishlistButton } from "@/components/home-page/HomePageWishlistButton";
-import { money } from "@/lib/account/data";
-import { catalogImageUrl } from "@/lib/catalog";
+import { PopularPickCard } from "@/components/home-page/PopularPickCard";
 import type { ProductRecommendations } from "@/lib/public-recommendations";
 import { trackRecommendationEvent } from "@/lib/recommendation-events";
 import { RecommendationProductCard } from "./RecommendationProductCard";
@@ -53,28 +51,12 @@ export function LiveProductSimilarSection({ productId, slug, variantId, recommen
   return (
     <ProductSimilarCarousel>
       {result.items.map((item, index) => (
-        <RecommendationProductCard
-          key={item.productId}
-          placement={recommendationTracking ? {
-            productId, variantId: item.variantId, rank: index + 1, ruleVersion: result.ruleVersion,
-          } : undefined}
-          title={item.name}
-          href={`/products/${encodeURIComponent(item.slug)}?variant=${encodeURIComponent(item.variantId)}`}
-          image={catalogImageUrl(item.image?.url)}
-          imageAlt={item.image?.alt ?? ""}
-          has3d={item.hasAr}
-          hasAr={item.hasAr}
-          isNewArrival={item.isNewArrival}
-          isBestSeller={item.isBestSeller}
-          rating={Number(item.avgRating)}
-          reviews={item.totalReviews}
-          price={money(Number(item.price)).replace("৳", "৳ ")}
-          detail={item.variantName}
-          finishes={[]}
-        >
-          <div className="pointer-events-none absolute inset-x-2.5 top-2.5 z-10 sm:inset-x-[13px] sm:top-[13px] [&_button]:pointer-events-auto">
-            <HomePageWishlistButton variantId={item.variantId} productName={item.name} />
-          </div>
+        <RecommendationProductCard key={item.productId} placement={recommendationTracking ? {
+          productId, variantId: item.variantId, rank: index + 1, ruleVersion: result.ruleVersion,
+        } : undefined}>
+          <PopularPickCard name={item.name} slug={item.slug}
+            initialVariant={{ id: item.variantId, slug: item.variantSlug, name: item.variantName, price: item.price, media: item.image ? [item.image] : [] }}
+            colors={[]} hasAr={item.hasAr} isNewArrival={item.isNewArrival} isBestSeller={item.isBestSeller} />
         </RecommendationProductCard>
       ))}
     </ProductSimilarCarousel>

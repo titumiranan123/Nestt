@@ -2,7 +2,6 @@ import * as Keychain from 'react-native-keychain';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL, WEB_BASE_URL } from '../config';
 import type { ARProduct } from '../catalog/ar-products';
-import type { RoomLayout } from '../storage/local-designs';
 
 type Session = { accessToken: string; refreshToken: string; expiresIn?: number; user?: { id: string; name: string; email?: string | null } };
 let accessToken: string | null = null;
@@ -68,8 +67,8 @@ export async function restoreSession(): Promise<Session | null> {
     const tokens = await request<Omit<Session, 'user'>>('/auth/token/refresh', { method: 'POST', body: JSON.stringify({ refreshToken: saved.password }) }, false);
     accessToken = tokens.accessToken;
     await Keychain.setGenericPassword('refresh', tokens.refreshToken, { service: 'com.nestt.roomar.session', accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
-    const user = await request<Session['user']>('/auth/me');
-    return { ...tokens, user: user ?? undefined };
+    const result = await request<{ user: Session['user'] }>('/auth/me');
+    return { ...tokens, user: result.user ?? undefined };
   } catch (error) {
     if (error instanceof ApiResponseError && [400, 401, 403].includes(error.status)) await signOut();
     return null;
@@ -91,15 +90,16 @@ export async function verifyEmail(email: string, code: string, password: string)
   return request<{ user: Session['user'] }>('/auth/email/verify', { method: 'POST', body: JSON.stringify({ email, code, password }) }, false);
 }
 
+export const updateProfile = (name: string) => request<{ user: NonNullable<Session['user']> }>('/auth/me', { method: 'PATCH', body: JSON.stringify({ name }) });
+export const forgotPassword = (email: string) => request<{ message: string }>('/auth/email/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }, false);
+export const resetPassword = (email: string, code: string, password: string) => request<{ message: string }>('/auth/email/reset-password', { method: 'POST', body: JSON.stringify({ email, code, password }) }, false);
+
 export async function signOut() {
   const saved = await Keychain.getGenericPassword({ service: 'com.nestt.roomar.session' });
   if (saved) await fetchBackend('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: saved.password }) }).catch(() => undefined);
   accessToken = null;
   await Keychain.resetGenericPassword({ service: 'com.nestt.roomar.session' });
 }
-
-export type ARDesignRoom = RoomLayout;
-export type SavedARDesign = { id?: string; shareId?: string; title: string; room: ARDesignRoom; shareEnabled?: boolean; editToken?: string; createdAt?: string; updatedAt?: string };
 
 export const fetchARCatalog = (signal?: AbortSignal) => request<Array<{
   variantId: string; sku: string; name: string; variantName: string; category: string; categorySlug: string;
@@ -132,12 +132,3 @@ export function mapCatalogToARProducts(rows: Awaited<ReturnType<typeof fetchARCa
   });
 }
 
-export const addCartItem = (variantId: string, quantity = 1) => request('/cart/items', { method: 'POST', body: JSON.stringify({ variantId, quantity }) });
-export const getCart = () => request<Array<{ quantity: number; variant: { id: string; sku: string; name: string; price: string; stockQuantity: number; product: { name: string } } }>>('/cart');
-export const updateCartItem = (variantId: string, quantity: number) => request(`/cart/items/${variantId}`, { method: 'PATCH', body: JSON.stringify({ quantity }) });
-export const removeCartItem = (variantId: string) => request(`/cart/items/${variantId}`, { method: 'DELETE' });
-export const placeOrder = (items: Array<{ variantId: string; quantity: number }>, shippingAddress: { name: string; phone: string; region: string; city: string; area: string; address: string; postalCode?: string }) => request<{ id: string; orderCode: string }>('/orders', { method: 'POST', body: JSON.stringify({ items, shippingAddress, billingSameAsShipping: true }) });
-export const saveARDesign = (title: string, room: ARDesignRoom, shareEnabled = false, signal?: AbortSignal) => request<SavedARDesign>('/ar/designs', { method: 'POST', body: JSON.stringify({ title, room, shareEnabled }), signal });
-export const updateARDesign = (id: string, editToken: string, title: string, room: ARDesignRoom) => request<SavedARDesign>(`/ar/designs/${id}`, { method: 'PATCH', headers: { 'X-Design-Edit-Token': editToken }, body: JSON.stringify({ title, room }) });
-export const listMyDesigns = () => request<SavedARDesign[]>('/ar/designs/mine');
-export const getSharedDesign = (shareId: string, signal?: AbortSignal) => request<SavedARDesign>(`/ar/designs/share/${encodeURIComponent(shareId)}`, { signal }, false);

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type InputHTM
 import { cartKey, useCart, type VariantCartItem } from "@/components/cart/CartProvider";
 import { useCartCatalog } from "@/components/cart/useCartCatalog";
 import { showProductModal } from "@/components/shared/product-modal";
+import { SiteLoadingSignal } from "@/components/shared/SiteProgress";
 import { AccountApiError, accountApi, accountSessionEnded, normalizedPhone, type CheckoutInput, type PublicCheckoutInput, type CheckoutPayment, type CheckoutQuote } from "@/lib/account/api";
 import { money } from "@/lib/account/data";
 import type { Address, DeliveryDivision, Profile } from "@/lib/account/types";
@@ -13,8 +14,8 @@ import { variantImage } from "@/lib/catalog";
 import { readPendingOrder, storePendingOrder, type PendingOrder } from "./checkout-session";
 import "./CheckoutOtpDialog.css";
 
-const control = "min-h-11 w-full min-w-0 rounded-full border border-[#e3e3e3] bg-white px-4 text-base outline-none focus:border-[#888] sm:min-h-10 sm:text-sm";
-const textAreaControl = "min-h-28 w-full min-w-0 rounded-xl border border-[#e3e3e3] bg-white px-4 py-3 text-base outline-none focus:border-[#888] sm:text-sm";
+const control = "min-h-11 w-full min-w-0 rounded-full border border-[#e3e3e3] bg-white px-4 text-base outline-none focus:border-[#888] sm:min-h-10 sm:text-[15px]";
+const textAreaControl = "min-h-28 w-full min-w-0 rounded-xl border border-[#e3e3e3] bg-white px-4 py-3 text-base outline-none focus:border-[#888] sm:text-[15px]";
 const primary = "flex min-h-11 w-full items-center justify-center bg-[#e55324] px-4 font-semibold text-white transition-colors enabled:hover:bg-[#ce451a] enabled:active:bg-[#b63a13] disabled:cursor-not-allowed disabled:opacity-50";
 const optionLabel = "flex min-h-11 cursor-pointer items-center gap-2 text-base/5 hover:text-[#af3b17] has-disabled:cursor-not-allowed sm:min-h-0";
 const CHECKOUT_OTP_RESEND_SECONDS = 45;
@@ -129,11 +130,19 @@ export function CheckoutPage() {
   const district = division?.districts.find((entry) => entry.id === districtId);
   const thana = district?.thanas.find((entry) => entry.id === thanaId && entry.isDeliverable);
   const saved = customer?.addresses.find((entry) => entry.id === addressId);
+  useEffect(() => {
+    if (!saved) { setDivisionId(""); setDistrictId(""); setThanaId(""); return; }
+    const match = areas.flatMap((division) => division.districts.map((district) => ({ division, district })))
+      .find(({ district }) => district.thanas.some((entry) => entry.id === saved.thanaId && entry.isDeliverable));
+    setDivisionId(match?.division.id ?? "");
+    setDistrictId(match?.district.id ?? "");
+    setThanaId(match ? saved.thanaId : "");
+  }, [addressId, customer, areas]);
   const items = rows.flatMap(({ item, variant }) =>
     "variantId" in item && variant && item.quantity <= 99 ? [item] : [],
   );
   const cartReady = !catalogLoading && !catalogError && items.length > 0 && items.length === rows.length && items.length <= 50;
-  const delivery = saved ? { addressId: saved.id } : thana ? { thanaId: thana.id } : null;
+  const delivery = thana ? { thanaId: thana.id } : null;
   const quoteKey = (accountState === "ready" || accountState === "unauthenticated") && cartReady && delivery
     ? JSON.stringify({ items, ...delivery }) : "";
   const currentQuote = quote?.key === quoteKey ? quote.value : null;
@@ -169,7 +178,7 @@ export function CheckoutPage() {
     const emergencyContactPhone = normalizedPhone(text("emergencyContactPhone"));
     const firstName = text("firstName");
     const lastName = text("lastName");
-    const shipping = saved ? { addressId: saved.id } : division && district && thana ? {
+    const shipping = division && district && thana ? {
       shippingAddress: {
         thanaId: thana.id, name: `${firstName} ${lastName}`.trim(), phone, region: division.name, city: district.name,
         area: thana.name, address: text("address"), postalCode: text("postalCode"),
@@ -338,38 +347,33 @@ export function CheckoutPage() {
 
   return (
     <main className="min-h-screen bg-white px-4 pb-12 pt-5 text-[#292929] sm:px-6">
+      {submitting && <SiteLoadingSignal />}
       <div className="mx-auto max-w-[1440px]">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-[#666]">
-          <Link href="/">Home</Link><span aria-hidden="true">›</span>
-          <button type="button" onClick={openCart} className="cursor-pointer hover:underline">Cart</button><span aria-hidden="true">›</span>
-          <span aria-current="page">Checkout</span>
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm text-[#8a8986] sm:text-base">
+          <Link href="/" className="hover:text-[#f15a22]">Home</Link><span aria-hidden="true">/</span>
+          <button type="button" onClick={openCart} className="cursor-pointer hover:text-[#f15a22]">Cart</button><span aria-hidden="true">/</span>
+          <span aria-current="page" className="font-semibold text-[#292929]">Checkout</span>
         </nav>
-        <h1 className="mb-7 mt-3 text-center text-[32px]/[38px] font-semibold tracking-tight md:text-[40px]/[48px]">Checkout</h1>
-        <form onSubmit={submitCheckout} className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
+        <div className="mb-7 mt-4 sm:mb-8 sm:mt-5">
+          <h1 className="text-[26px] leading-tight font-semibold tracking-tight sm:text-[30px]">Secure Checkout</h1>
+          <p className="mt-2 text-sm leading-6 text-[#555] sm:text-[15px]">Review your cart, choose a delivery area, and place your order.</p>
+        </div>
+        <form onSubmit={submitCheckout} className="grid items-start gap-4 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]">
           <div className="min-w-0 space-y-3">
             <section className="border border-[#e8e8e8] p-4">
-              <h2 className="text-xl/5 font-semibold">Shipping &amp; Delivery</h2>
+              <h2 className="text-lg leading-6 font-semibold sm:text-xl sm:leading-7">Shipping &amp; Delivery Information</h2>
               {accountState === "loading" && <p role="status" className="mt-4 text-sm text-[#666]">Loading your shipping details…</p>}
               {accountState === "error" && <p role="alert" className="mt-4 text-sm text-[#a04433]">
                 Couldn’t load shipping details. <button type="button" onClick={() => window.location.reload()} className="cursor-pointer underline">Try again</button>
               </p>}
               {(customer || accountState === "unauthenticated") && <fieldset disabled={submitting} className="mt-4 space-y-3">
-                {!!customer?.addresses.length && <Select label="Shipping address" value={addressId} onChange={(id) => { setAddressId(id); setSubmitError(""); }}>
-                  {customer.addresses.map((address) => <option value={address.id} key={address.id}>{address.label} · {address.addressLine}, {address.area}</option>)}
-                  <option value="">Use a new address</option>
-                </Select>}
-                {saved ? <div className="bg-[#f6f4f0] p-3 text-sm leading-6">
-                  <strong>{saved.fullName}</strong><br />
-                  {saved.addressLine}, {saved.area}, {saved.city}, {saved.region}<br />
-                  {saved.phone}
-                </div> : <>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="First Name" name="firstName" autoComplete="given-name" required maxLength={80} defaultValue={customer?.profile.name.split(" ")[0] ?? ""} />
-                    <Field label="Last Name" name="lastName" autoComplete="family-name" required maxLength={80} defaultValue={customer?.profile.name.split(" ").slice(1).join(" ") ?? ""} />
-                    <Field label="Phone Number" name="phone" type="tel" autoComplete="tel" required maxLength={20} placeholder="017XXXXXXXX" defaultValue={customer?.profile.phone ?? ""} />
-                    <Field label="Email" name="contactEmail" type="email" autoComplete="email" required maxLength={255} defaultValue={customer?.profile.email ?? ""} />
+                <>
+                  <div key={addressId || "new-address"} className="grid gap-4 sm:grid-cols-2">
+                    <Field label="First Name" name="firstName" autoComplete="given-name" required maxLength={80} defaultValue={(saved?.fullName ?? customer?.profile.name ?? "").split(" ")[0]} />
+                    <Field label="Last Name" name="lastName" autoComplete="family-name" required maxLength={80} defaultValue={(saved?.fullName ?? customer?.profile.name ?? "").split(" ").slice(1).join(" ")} />
+                    <Field label="Phone Number" name="phone" type="tel" autoComplete="tel" required maxLength={20} placeholder="017XXXXXXXX" defaultValue={saved?.phone ?? customer?.profile.phone ?? ""} />
                     <Field label="Emergency Contact Number" name="emergencyContactPhone" type="tel" autoComplete="tel" required maxLength={20} placeholder="017XXXXXXXX" />
-                    <div className="hidden sm:block" aria-hidden="true" />
+                    <Field label="Email" name="contactEmail" type="email" autoComplete="email" required maxLength={255} defaultValue={customer?.profile.email ?? ""} className="sm:col-span-2" />
                     <Select label="Division" value={divisionId} onChange={(id) => { setDivisionId(id); setDistrictId(""); setThanaId(""); setSubmitError(""); }} required>
                       <option value="">Select Division</option>
                       {areas.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
@@ -382,56 +386,60 @@ export function CheckoutPage() {
                       <option value="">Select Upazila / Thana</option>
                       {district?.thanas.map((entry) => <option key={entry.id} value={entry.id} disabled={!entry.isDeliverable}>{entry.name}{entry.isDeliverable ? "" : " — unavailable"}</option>)}
                     </Select>
-                    <Field label="Postal Code (Optional)" name="postalCode" autoComplete="postal-code" maxLength={20} placeholder="1212" />
-                    <TextArea label="Address" name="address" autoComplete="street-address" required maxLength={500} placeholder="Enter your full address" className="sm:col-span-2" />
+                    <Field label="Postal Code (Optional)" name="postalCode" autoComplete="postal-code" maxLength={20} placeholder="1212" defaultValue={saved?.postalCode ?? ""} />
+                    <TextArea label="Address" name="address" autoComplete="street-address" required maxLength={500} placeholder="Enter your full address" defaultValue={saved?.addressLine ?? ""} className="sm:col-span-2" />
                   </div>
                   <label className={`${optionLabel} text-[#555]`}><input type="checkbox" name="save" className="accent-[#f15a22]" />Save this address to my account</label>
-                </>}
-                {saved && <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Email" name="contactEmail" type="email" autoComplete="email" required maxLength={255} defaultValue={customer?.profile.email ?? ""} />
-                  <Field label="Emergency Contact Number" name="emergencyContactPhone" type="tel" autoComplete="tel" required maxLength={20} placeholder="017XXXXXXXX" />
-                </div>}
+                </>
               </fieldset>}
             </section>
-            <section id="payment-method" className="border border-[#e8e8e8] p-4">
-              <h2 className="text-xl/5 font-semibold">Payment Method</h2>
-              <label className={`mt-3 ${optionLabel}`}><input type="radio" name="payment" checked={payment === "CASH_ON_DELIVERY"} onChange={() => setPayment("CASH_ON_DELIVERY")} className="accent-[#f15a22]" />Cash on Delivery (COD)</label>
-              <p className="pl-5 text-base/5 text-[#666] sm:mt-1">Pay when your order arrives</p>
-              {sslEnabled && <label className={`mt-3 ${optionLabel}`}>
-                <input type="radio" name="payment" checked={payment === "SSL_COMMERZ"} onChange={() => setPayment("SSL_COMMERZ")} className="accent-[#f15a22]" />Pay online with SSLCommerz
-              </label>}
+            <section id="payment-method" className="border border-[#e8e8e8] bg-white p-4 sm:p-5">
+              <h2 className="text-lg leading-6 font-semibold sm:text-xl sm:leading-7">Payment Method</h2>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {sslEnabled && <label className={`flex min-h-[72px] cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#f15a22] ${payment === "SSL_COMMERZ" ? "border-[#f15a22] bg-[#fff7f3]" : "border-[#e8e8e8] bg-white hover:border-[#e4b39f]"}`}>
+                  <input type="radio" name="payment" checked={payment === "SSL_COMMERZ"} onChange={() => setPayment("SSL_COMMERZ")} className="mt-1 size-4 shrink-0 accent-[#f15a22]" />
+                  <span><span className="block text-sm font-semibold text-[#252522]">Pay Online</span><span className="mt-0.5 block text-xs leading-5 text-[#777]">Pay securely online with SSLCommerz.</span></span>
+                </label>}
+                <label className={`flex min-h-[72px] cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#f15a22] ${payment === "CASH_ON_DELIVERY" ? "border-[#f15a22] bg-[#fff7f3]" : "border-[#e8e8e8] bg-white hover:border-[#e4b39f]"}`}>
+                  <input type="radio" name="payment" checked={payment === "CASH_ON_DELIVERY"} onChange={() => setPayment("CASH_ON_DELIVERY")} className="mt-1 size-4 shrink-0 accent-[#f15a22]" />
+                  <span><span className="block text-sm font-semibold text-[#252522]">Cash on Delivery</span><span className="mt-0.5 block text-xs leading-5 text-[#777]">Pay when your order arrives.</span></span>
+                </label>
+              </div>
             </section>
           </div>
 
-          <section className="min-w-0 border border-[#e8e8e8] p-4 xl:sticky xl:top-20">
-            <h2 className="text-xl/5 font-semibold">Order Summary</h2>
+          <section className="min-w-0 border border-[#e8e8e8] bg-white p-4 sm:p-5 xl:sticky xl:top-20">
+            <h2 className="text-lg leading-6 font-semibold sm:text-xl sm:leading-7">Order Summary</h2>
             {catalogLoading && <p role="status" className="py-4 text-xs text-[#666]">Loading products…</p>}
             {catalogError && <p role="alert" className="py-4 text-xs text-[#a04433]">Couldn’t load your cart. Reload to try again.</p>}
-            {!catalogLoading && !catalogError && <div className="mt-2 divide-y divide-[#eee]">
+            {!catalogLoading && !catalogError && <div className="mt-4 grid gap-3">
               {rows.map(({ item, product, variant }) => {
                 if (!product || !variant) return <p key={cartKey(item)} className="py-3 text-xs text-[#a04433]">A cart item is no longer available.</p>;
                 const image = variantImage(variant);
                 const line = currentQuote?.items.find((entry) => entry.variantId === variant.id);
-                return <article key={cartKey(item)} className="flex items-center gap-3 py-2.5">
-                  <div className="size-[46px] shrink-0 overflow-hidden bg-[#f4f2ed]">
+                return <article key={cartKey(item)} className="flex items-start gap-3 rounded-xl border border-[#eeeae5] bg-white p-3 shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+                  <div className="size-[72px] shrink-0 overflow-hidden rounded-lg bg-[#f4f2ed] sm:size-20">
                     {image && <img src={image.url} alt={image.alt ?? product.name} className="h-full w-full object-cover" />}
                   </div>
-                  <div className="min-w-0 flex-1 wrap-anywhere"><p className="text-base/5 font-medium">{product.name}</p><p className="text-xs text-[#666]">{variant.name} · Qty {item.quantity}</p></div>
-                  <strong className="max-w-[40%] text-right text-base/5 font-medium wrap-anywhere">{money(line ? Number(line.lineTotal) : Number(variant.price) * item.quantity)}</strong>
+                  <div className="min-w-0 flex-1 wrap-anywhere">
+                    <div className="flex items-start justify-between gap-2"><span className="rounded-full bg-[#fff2eb] px-2.5 py-1 text-xs font-medium text-[#b7441c]">{variant.name}</span><span className="shrink-0 text-sm font-semibold text-[#555]">×{item.quantity}</span></div>
+                    <p className="mt-2 text-sm leading-5 font-semibold text-[#252522] sm:text-base">{product.name}</p>
+                    <strong className="mt-1 block text-sm font-semibold text-[#252522]">{money(line ? Number(line.lineTotal) : Number(variant.price) * item.quantity)}</strong>
+                  </div>
                 </article>;
               })}
             </div>}
             {!catalogLoading && !catalogError && !cartReady && <p role="alert" className="my-2 text-xs text-[#a04433]">
               Check item availability and quantities in your <button type="button" onClick={openCart} className="cursor-pointer underline">cart</button>.
             </p>}
-            <dl className="mt-2 border-t border-[#e5e5e5] pt-3 text-base/5">
+            <dl className="mt-4 rounded-xl bg-white p-4 text-sm leading-6 sm:p-5 sm:text-[15px]">
               <TotalRow label="Total items" value={String(count)} />
               <TotalRow label="Subtotal" value={money(currentQuote ? Number(currentQuote.subtotal) : subtotal)} />
               <TotalRow label="Delivery charge" value={currentQuote ? money(Number(currentQuote.shippingCharge)) : quoteKey && !currentError ? "Calculating…" : "Select a delivery area"} />
               <TotalRow label="Total" value={currentQuote ? money(Number(currentQuote.total)) : "—"} total />
             </dl>
             {currentError && <p role="alert" className="mt-3 text-xs text-[#a04433]">{currentError} <button type="button" onClick={refreshQuote} className="cursor-pointer underline">Retry total</button></p>}
-            <button type="submit" disabled={!currentQuote || submitting || !!verification} className={`mt-4 text-base/5 ${primary}`}>
+            <button type="submit" disabled={!currentQuote || submitting || !!verification} className={`mt-4 min-h-12 rounded-full text-base/5 ${primary}`}>
               {submitting ? "Processing…" : "Checkout"}
             </button>
             {submitError && <p role="alert" className="mt-3 text-sm text-[#a04433]">{submitError}</p>}
@@ -540,7 +548,7 @@ function CheckoutOtpDialog({ phoneEnding, error, sending, verifying, onClose, on
 }
 
 function Field({ label, className, required, ...props }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
-  return <label className={`grid gap-1.5 text-sm font-medium ${className ?? ""}`}>
+  return <label className={`grid gap-1.5 text-sm leading-5 font-medium sm:text-[15px] sm:leading-6 ${className ?? ""}`}>
     <span>{label}{required && <span className="text-red-600"> *</span>}</span>
     <input {...props} required={required} className={control} />
   </label>;
@@ -549,21 +557,22 @@ function Field({ label, className, required, ...props }: { label: string } & Inp
 function Select({ label, children, value, onChange, ...props }: {
   label: string; children: React.ReactNode; value: string; onChange: (value: string) => void; disabled?: boolean; required?: boolean;
 }) {
-  return <label className="grid gap-1.5 text-sm font-medium">
+  return <label className="grid gap-1.5 text-sm leading-5 font-medium sm:text-[15px] sm:leading-6">
     <span>{label}{props.required && <span className="text-red-600"> *</span>}</span>
     <select className={`${control} enabled:cursor-pointer disabled:cursor-not-allowed`} value={value} onChange={(event) => onChange(event.target.value)} {...props}>{children}</select>
   </label>;
 }
 
 function TextArea({ label, className, required, ...props }: { label: string } & TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <label className={`grid gap-1.5 text-sm font-medium ${className ?? ""}`}>
+  return <label className={`grid gap-1.5 text-sm leading-5 font-medium sm:text-[15px] sm:leading-6 ${className ?? ""}`}>
     <span>{label}{required && <span className="text-red-600"> *</span>}</span>
     <textarea {...props} required={required} className={textAreaControl} />
   </label>;
 }
 
 function TotalRow({ label, value, total }: { label: string; value: string; total?: boolean }) {
-  return <div className={`flex justify-between gap-4 py-1 ${total ? "mt-2 border-t border-dashed border-[#ddd] pt-3 text-xl/5 font-semibold" : "text-[#666]"}`}>
-    <dt>{label}</dt><dd className={`min-w-0 text-right wrap-anywhere ${total ? "" : "text-lg/5"}`}>{value}</dd>
+  return <div className={`flex items-baseline justify-between gap-4 py-2 ${total ? "mt-2 border-t border-dashed border-[#ddd5ce] pt-4 text-base font-semibold text-[#252522] sm:text-lg" : "text-[#77736d]"}`}>
+    <dt>{label}</dt><dd className={`min-w-0 text-right wrap-anywhere ${total ? "text-lg text-[#d94b17] sm:text-xl" : "font-medium text-[#252522]"}`}>{value}</dd>
   </div>;
 }
+

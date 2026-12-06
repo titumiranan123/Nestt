@@ -391,6 +391,64 @@ enum ReviewStatus {
   REJECTED
 }
 
+enum HeroAdAssetType {
+  IMAGE
+  VIDEO
+}
+
+// A hero can feature a whole category or a curated list of products.
+// Enforce that choice when saving an ad; drafts may have neither.
+model HeroAd {
+  id          String          @id @default(uuid()) @db.Uuid
+  title       String?         @db.VarChar(255)
+  subtitle    String?         @db.VarChar(255)
+  description String?         @db.Text
+  buttonText  String?         @map("button_text") @db.VarChar(100)
+  brandId     String?         @map("brand_id") @db.Uuid
+  categoryId  String?         @map("category_id") @db.Uuid
+  isActive    Boolean         @default(false) @map("is_active")
+  sortOrder   Int             @default(0) @map("sort_order")
+  startsAt    DateTime?       @map("starts_at")
+  endsAt      DateTime?       @map("ends_at")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+  brand       Brand?          @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  category    Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  products    HeroAdProduct[]
+  assets      HeroAdAsset[]
+
+  @@index([isActive, sortOrder])
+  @@index([brandId])
+  @@index([categoryId])
+  @@map("hero_ads")
+}
+
+model HeroAdProduct {
+  heroAdId  String  @map("hero_ad_id") @db.Uuid
+  productId String  @map("product_id") @db.Uuid
+  sortOrder Int     @default(0) @map("sort_order")
+  heroAd    HeroAd  @relation(fields: [heroAdId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([heroAdId, productId])
+  @@index([heroAdId, sortOrder])
+  @@index([productId])
+  @@map("hero_ad_products")
+}
+
+model HeroAdAsset {
+  id        String          @id @default(uuid()) @db.Uuid
+  heroAdId  String          @map("hero_ad_id") @db.Uuid
+  type      HeroAdAssetType
+  url       String          @db.VarChar(1000)
+  alt       String?         @db.VarChar(255)
+  sortOrder Int             @default(0) @map("sort_order")
+  heroAd    HeroAd          @relation(fields: [heroAdId], references: [id], onDelete: Cascade)
+
+  @@index([heroAdId, sortOrder])
+  @@map("hero_ad_assets")
+}
+
 model Brand {
   id              String    @id @default(uuid()) @db.Uuid
   name            String    @db.VarChar(100)
@@ -408,6 +466,7 @@ model Brand {
   deletedAt       DateTime?
 
   products Product[]
+  heroAds  HeroAd[]
 
   @@index([isPublished])
   @@index([verified, isPublished])
@@ -434,11 +493,60 @@ model Category {
   parent          Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   children        Category[] @relation("CategoryTree")
   products        Product[]
+  heroAds         HeroAd[]
+  navigationItems NavigationItem[]
 
   @@index([parentId])
   @@index([isPublished])
   @@index([deletedAt])
   @@map("categories")
+}
+
+enum NavigationItemType {
+  CATEGORY
+  PAGE
+  CUSTOM_URL
+}
+
+model NavigationMenu {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        String           @db.VarChar(100)
+  location    String           @unique @db.VarChar(50)
+  isPublished Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  items       NavigationItem[]
+
+  @@map("navigation_menus")
+}
+
+model NavigationItem {
+  id                 String             @id @default(uuid()) @db.Uuid
+  menuId             String             @db.Uuid
+  parentId           String?            @db.Uuid
+  label              String             @db.VarChar(100)
+  type               NavigationItemType
+  categoryId         String?            @db.Uuid
+  url                String?            @db.VarChar(2000)
+  sortOrder          Float              @default(0)
+  isVisible          Boolean            @default(true)
+  openInNewTab       Boolean            @default(false)
+  featureImage       String?            @db.VarChar(2000)
+  featureTitle       String?            @db.VarChar(160)
+  featureDescription String?            @db.Text
+  featureButtonText  String?            @db.VarChar(100)
+  featureUrl         String?            @db.VarChar(2000)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  menu               NavigationMenu     @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  parent             NavigationItem?    @relation("NavigationTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children           NavigationItem[]   @relation("NavigationTree")
+  category           Category?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([menuId, parentId, sortOrder])
+  @@index([parentId])
+  @@index([categoryId])
+  @@map("navigation_items")
 }
 
 model Attribute {
@@ -513,6 +621,8 @@ model Product {
   careItems            ProductCareItem[]
   variants             ProductVariant[]
   collectionProducts   CollectionProduct[]
+  heroAds              HeroAdProduct[]
+  lookHotspots         LookHotspot[]
 
   specification ProductSpecification?
 
@@ -609,6 +719,8 @@ model ProductVariant {
   stockAdjustments   StockAdjustment[]
   wishlistItems      WishlistItem[]
   priceRequests      PriceRequest[]
+  roomSceneItems     RoomSceneItem[]
+  lookHotspots       LookHotspot[]
 
   @@index([productId])
   @@index([price])
@@ -669,6 +781,73 @@ model ARProductAsset {
   variant      ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
 
   @@map("ar_product_assets")
+}
+
+// Published room templates consist of one fixed interior model and separately
+// editable catalog variants. Coordinates and dimensions are in metres.
+enum RoomSceneStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum RoomSceneCategory {
+  LIVING_ROOM
+  BEDROOM
+  OFFICE
+  DINING
+  OTHER
+}
+
+enum RoomFurnishingLevel {
+  EMPTY
+  SEMI_FURNISHED
+  FULLY_FURNISHED
+}
+
+model RoomScene {
+  id              String              @id @default(uuid()) @db.Uuid
+  slug            String              @unique @db.VarChar(120)
+  name            String              @db.VarChar(160)
+  description     String?             @db.Text
+  category        RoomSceneCategory
+  furnishingLevel RoomFurnishingLevel @map("furnishing_level")
+  status          RoomSceneStatus     @default(DRAFT)
+  interiorModelUrl String?            @map("interior_model_url") @db.VarChar(1000)
+  thumbnailUrl    String?             @map("thumbnail_url") @db.VarChar(1000)
+  widthM          Float               @map("width_m")
+  lengthM         Float               @map("length_m")
+  heightM         Float               @default(2.8) @map("height_m")
+  // Camera and placement bounds are versioned scene metadata; see docs.
+  sceneConfig     Json?               @map("scene_config")
+  sortOrder       Int                 @default(0) @map("sort_order")
+  publishedAt     DateTime?           @map("published_at") @db.Timestamp(3)
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamp(3)
+  updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamp(3)
+  items           RoomSceneItem[]
+
+  @@index([status, sortOrder])
+  @@index([status, category, furnishingLevel, sortOrder])
+  @@map("room_scenes")
+}
+
+model RoomSceneItem {
+  id               String         @id @default(uuid()) @db.Uuid
+  roomSceneId      String         @map("room_scene_id") @db.Uuid
+  productVariantId String         @map("product_variant_id") @db.Uuid
+  positionX        Float          @map("position_x")
+  positionY        Float          @default(0) @map("position_y")
+  positionZ        Float          @map("position_z")
+  rotationY        Float          @default(0) @map("rotation_y")
+  sortOrder        Int            @default(0) @map("sort_order")
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamp(3)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamp(3)
+  roomScene        RoomScene      @relation(fields: [roomSceneId], references: [id], onDelete: Cascade)
+  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+
+  @@index([roomSceneId, sortOrder])
+  @@index([productVariantId])
+  @@map("room_scene_items")
 }
 
 model ARDesign {
@@ -1539,4 +1718,59 @@ model Coupon {
 
   @@index([isActive, expiresAt])
   @@map("coupons")
+}
+
+// Admin-managed, shoppable room imagery. Hotspot positions are normalized
+// to the original image dimensions (0..1), independent of viewport size.
+enum LookStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model Look {
+  id          String        @id @default(uuid()) @db.Uuid
+  title       String        @db.VarChar(160)
+  imageUrl    String        @map("image_url") @db.VarChar(1000)
+  imageAlt    String        @map("image_alt") @db.VarChar(255)
+  imageWidth  Int           @map("image_width")
+  imageHeight Int           @map("image_height")
+  status      LookStatus    @default(DRAFT)
+  sortOrder   Int           @default(0) @map("sort_order")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+  hotspots    LookHotspot[]
+
+  @@index([status, sortOrder])
+  @@map("looks")
+}
+
+model LookHotspot {
+  id        String          @id @default(uuid()) @db.Uuid
+  lookId    String          @map("look_id") @db.Uuid
+  productId String?         @map("product_id") @db.Uuid
+  variantId String?         @map("variant_id") @db.Uuid
+  x         Decimal         @db.Decimal(7, 6)
+  y         Decimal         @db.Decimal(7, 6)
+  sortOrder Int             @default(0) @map("sort_order")
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+  look      Look            @relation(fields: [lookId], references: [id], onDelete: Cascade)
+  product   Product?        @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@index([lookId, sortOrder])
+  @@index([productId])
+  @@index([variantId])
+  @@map("look_hotspots")
+}
+
+model LookSection {
+  id          Int      @id @default(1)
+  title       String   @db.VarChar(160)
+  description String?  @db.VarChar(500)
+  isPublished Boolean  @default(false) @map("is_published")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("look_section")
 }

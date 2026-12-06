@@ -41,7 +41,7 @@ export function SavedDesignsScreen({ onBack, onOpen }: { onBack: () => void; onO
   };
 
   return <View style={styles.page}>
-    <View style={styles.header}><Pressable accessibilityRole="button" accessibilityLabel="Back to furniture catalogue" onPress={onBack} style={styles.back}><Text style={styles.backText}>‹</Text></Pressable><Text accessibilityRole="header" style={styles.title}>Saved room designs</Text></View>
+    <View style={styles.header}><Pressable accessibilityRole="button" accessibilityLabel="Back to AR" onPress={onBack} style={styles.back}><Text style={styles.backText}>‹</Text></Pressable><Text accessibilityRole="header" style={styles.title}>Saved room designs</Text></View>
     {loading ? <ActivityIndicator color="#e85b2a" style={styles.loader} /> : <ScrollView contentContainerStyle={styles.content}>
       {designs.map((design) => <View key={design.id} style={styles.card}>
         {designImageUri(design) ? <Image accessibilityLabel={`${design.title} room screenshot`} source={{ uri: designImageUri(design) }} style={styles.preview} resizeMode="cover" /> : <View style={styles.previewPlaceholder}><Text style={styles.previewText}>3D ROOM</Text></View>}
@@ -57,7 +57,7 @@ export function SavedDesignsScreen({ onBack, onOpen }: { onBack: () => void; onO
         </View>
       </View>)}
       {!designs.length ? <Text style={styles.empty}>No saved rooms yet. Place furniture in AR and choose Save design.</Text> : null}
-      <Text style={styles.privacy}>Layouts and screenshots stay on this phone. Sharing sends the screenshot and a link containing the layout. Anyone with that link can view the layout.</Text>
+      <Text style={styles.privacy}>Layouts and screenshots stay on this phone. Sharing sends the screenshot you choose.</Text>
     </ScrollView>}
   </View>;
 }

@@ -23,6 +23,7 @@ const { variants: cardVariants, ...productSummary } = storefrontProductCardSelec
 const cardSelect = {
   id: true,
   name: true,
+  slug: true,
   price: true,
   media: cardVariants.select.media,
   arAsset: { select: { isPublished: true } },
@@ -174,11 +175,12 @@ export class ProductRecommendationsService {
         isNewArrival,
         isBestSeller,
         variantId: card.id,
+        variantSlug: card.slug,
         variantName: card.name,
         price: card.price.toFixed(2),
         image: image ? { url: image.url, alt: image.alt } : null,
         hasAr: card.arAsset?.isPublished ?? false,
-        href: `/products/${encodeURIComponent(slug)}?variant=${encodeURIComponent(card.id)}`,
+        href: `/products/${encodeURIComponent(card.slug)}`,
         score,
         reasonCodes,
       }];

@@ -1,26 +1,26 @@
-import { NewProductCard } from "@/components/shared/NewProductCard";
-import { money } from "@/lib/account/data";
-import { catalogImageUrl, variantImage } from "@/lib/catalog";
+import { PopularPickCard } from "./PopularPickCard";
+import { defaultVariant, type CatalogAttribute, type CatalogProduct, type ProductVariant } from "@/lib/catalog";
 import type { PublicPopularPick } from "@/lib/public-products";
 
-export function HomePagePopularPickCard({ product }: { product: PublicPopularPick }) {
-  const [variant] = product.variants;
-  const image = variantImage(variant);
-  const hasAr = variant.arAsset?.isPublished === true;
-  return <NewProductCard
-    title={product.name}
-    href={`/products/${encodeURIComponent(product.slug)}?variant=${encodeURIComponent(variant.id)}`}
-    image={catalogImageUrl(image?.url)}
-    imageAlt={image?.alt ?? ""}
-    hasAr={hasAr}
-    has3d={hasAr}
-    isNewArrival={product.isNewArrival}
-    isBestSeller={product.isBestSeller}
-    rating={Number(product.avgRating)}
-    reviews={product.totalReviews ?? 0}
-    price={money(Number(variant.price)).replace("৳", "৳ ")}
-    detail={variant.name}
-    finishes={[]}
-    variantId={variant.id}
-  />;
+export function HomePagePopularPickCard({ product, catalogProduct, attributes = [] }: { product: CatalogProduct | PublicPopularPick; catalogProduct?: CatalogProduct; attributes?: CatalogAttribute[] }) {
+  const initialVariant = defaultVariant(product);
+  if (!initialVariant) return null;
+  const colorAttributes = attributes.filter(({ slug }) => ["color", "colour"].includes(slug.toLowerCase()));
+  const variants = catalogProduct?.variants ?? [initialVariant];
+  const colors = new Map<string, { id: string; label: string; swatch: string; variant: ProductVariant }>();
+  for (const variant of variants) {
+    for (const option of variant.variantOptions ?? []) {
+      const attribute = colorAttributes.find((item) => item.id === option.attributeId);
+      if (!attribute) continue;
+      const preset = attribute.options.find((item) => item.id === option.attributeOptionId);
+      const swatch = option.swatch ?? preset?.value;
+      const label = option.displayValue || preset?.name;
+      if (!label || !swatch || !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(swatch)) continue;
+      const id = option.attributeOptionId ?? `${attribute.id}:${swatch}`;
+      const previous = colors.get(id);
+      if (!previous || variant.id === initialVariant.id) colors.set(id, { id, label, swatch, variant: variant.id === initialVariant.id ? initialVariant : variant });
+    }
+  }
+  const arAsset = "arAsset" in initialVariant ? initialVariant.arAsset as { isPublished?: boolean } | null : null;
+  return <PopularPickCard name={product.name} slug={product.slug} initialVariant={initialVariant} colors={[...colors.values()]} isNewArrival={product.isNewArrival} isBestSeller={product.isBestSeller} isPriceOnRequest={product.isPriceOnRequest} hasAr={arAsset?.isPublished === true} />;
 }

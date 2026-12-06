@@ -1,3 +1,4 @@
+import { SiteLoadingSignal } from "@/components/shared/SiteProgress";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ProductsListingPage } from "@/components/products/ProductsListingPage";
@@ -30,7 +31,7 @@ export default async function ProductsRoute() {
   const seo = await getPublicSeoMetadata("products");
   return <>
     <SeoStructuredData content={seo?.schema ?? null} />
-    <Suspense fallback={<div className="min-h-screen bg-white" />}>
+    <Suspense fallback={<SiteLoadingSignal />}>
       <CatalogListing />
     </Suspense>
   </>;

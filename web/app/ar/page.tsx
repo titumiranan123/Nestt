@@ -1,3 +1,4 @@
+import { SiteLoadingSignal } from "@/components/shared/SiteProgress";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { ArGalleryPage } from "@/components/ar/ArGalleryPage";
@@ -14,7 +15,7 @@ type ArSearch = Promise<{ from?: string; preview?: string }>;
 
 export default function ArPage({ searchParams }: { searchParams: ArSearch }) {
   return (
-    <Suspense fallback={<div className="grid min-h-screen place-items-center bg-[#faf9f6] text-sm text-[#706c64]">Loading AR models…</div>}>
+    <Suspense fallback={<SiteLoadingSignal />}>
       <ArGalleryContent searchParams={searchParams} />
     </Suspense>
   );

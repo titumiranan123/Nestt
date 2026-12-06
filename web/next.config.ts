@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ["9467-103-133-202-64.ngrok-free.app"],
   /* config options here */
   experimental: {
     agentFeedback: true,

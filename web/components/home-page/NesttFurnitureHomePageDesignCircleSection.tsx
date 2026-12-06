@@ -3,8 +3,8 @@ import { HomePageDesignIcon } from "./nestt-furniture-home-page-icons";
 
 export function NesttFurnitureHomePageDesignCircleSection() {
   return (
-    <section id="newsletter" aria-labelledby="design-circle-title" className="bg-[#f5f5f5] px-5 py-16 text-center">
-      <div className="mx-auto flex max-w-[672px] flex-col items-center gap-5">
+    <section id="newsletter" aria-labelledby="design-circle-title" className="bg-[#f5f5f5] py-16 text-center">
+      <div className="sectionarea flex flex-col items-center gap-5">
         <span className="grid size-12 place-items-center rounded-full bg-[#f15a22] shadow-md">
           <HomePageDesignIcon name="design-circle" />
         </span>

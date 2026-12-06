@@ -15,8 +15,8 @@ export class AppErrorBoundary extends React.Component<React.PropsWithChildren, S
     return <View style={styles.page}>
       <Text accessibilityRole="header" style={styles.title}>Something went wrong</Text>
       <Text style={styles.body}>The room view stopped unexpectedly. Your saved designs remain on this phone.</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Return to room catalogue" onPress={() => this.setState({ failed: false })} style={styles.button}>
-        <Text style={styles.buttonText}>Return to catalogue</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Restart app" onPress={() => this.setState({ failed: false })} style={styles.button}>
+        <Text style={styles.buttonText}>Try again</Text>
       </Pressable>
     </View>;
   }

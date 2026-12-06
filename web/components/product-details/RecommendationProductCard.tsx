@@ -1,13 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, type ComponentProps } from "react";
-import { StorefrontProductCard } from "@/components/shared/StorefrontProductCard";
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { trackRecommendationEvent, type RecommendationPlacement } from "@/lib/recommendation-events";
 
-type CardProps = Omit<ComponentProps<typeof StorefrontProductCard>, "cardRef" | "onLinkClick">;
-
-export function RecommendationProductCard({ placement, ...card }: CardProps & { placement?: RecommendationPlacement }) {
-  const article = useRef<HTMLElement>(null);
+export function RecommendationProductCard({ placement, children }: { placement?: RecommendationPlacement; children: ReactNode }) {
+  const article = useRef<HTMLDivElement>(null);
   const seen = useRef(false);
   const recordImpression = useCallback(() => {
     if (!placement || seen.current) return;
@@ -28,8 +25,9 @@ export function RecommendationProductCard({ placement, ...card }: CardProps & { 
     return () => observer.disconnect();
   }, [placement, recordImpression]);
 
-  return <StorefrontProductCard {...card} cardRef={article} onLinkClick={placement ? () => {
+  return <div ref={article} className="flex min-w-0 snap-start flex-col [&>article]:flex-1" onClick={(event) => {
+    if (!placement || !(event.target as Element).closest("a[href]")) return;
     recordImpression();
     trackRecommendationEvent({ ...placement, kind: "click" });
-  } : undefined} />;
+  }}>{children}</div>;
 }

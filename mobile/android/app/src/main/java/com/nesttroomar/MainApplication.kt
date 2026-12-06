@@ -15,7 +15,8 @@ class MainApplication : Application(), ReactApplication {
       context = applicationContext,
       packageList =
         PackageList(this).packages.apply {
-          add(ReactViroPackage(ReactViroPackage.ViroPlatform.valueOf("AR")))
+          if (!BuildConfig.NESTT_EMULATOR_AR) add(ReactViroPackage(ReactViroPackage.ViroPlatform.valueOf("AR")))
+          add(OrientationPackage())
         },
     )
   }

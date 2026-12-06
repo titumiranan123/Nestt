@@ -13,11 +13,14 @@ import { OrdersRepository } from './orders.repository.js';
 const userId = '11111111-1111-4111-8111-111111111111';
 const variantId = '22222222-2222-4222-8222-222222222222';
 const itemId = '33333333-3333-4333-8333-333333333333';
+const thanaId = '66666666-6666-4666-8666-666666666666';
+const thana = { id: thanaId, name: 'Gulshan', isDeliverable: true, deliveryZone: 'INSIDE_DHAKA', shippingFee: new Prisma.Decimal(150), freeDeliveryAbove: null, district: { name: 'Dhaka', division: { name: 'Dhaka' } } };
 
 function checkoutInput() {
   return createOrderSchema.parse({
     items: [{ variantId, quantity: 2 }],
     shippingAddress: {
+      thanaId,
       name: 'Customer',
       phone: '+8801712345678',
       region: 'Dhaka',
@@ -43,9 +46,10 @@ function sampleVariant() {
     name: 'Walnut finish',
     sku: 'CHAIR-WALNUT',
     price: new Prisma.Decimal('1250.50'),
-    stockQuantity: 5,
-    image: null,
-    product: { name: 'Dining chair', isPublished: true },
+    stockQty: 5,
+    stockStatus: 'IN_STOCK',
+    media: [],
+    product: { name: 'Dining chair', isPriceOnRequest: false },
   };
 }
 
@@ -56,7 +60,10 @@ describe('OrdersRepository checkout', () => {
       productVariant: {
         findMany: vi.fn().mockResolvedValue([variant]),
       },
-      $queryRaw: vi.fn().mockResolvedValue([{ id: variantId }]),
+      $queryRaw: vi.fn().mockResolvedValueOnce([{ id: variantId }]).mockResolvedValueOnce([]),
+      $executeRaw: vi.fn(),
+      thana: { findUnique: vi.fn().mockResolvedValue(thana) },
+      deliveryZoneConfig: { findUnique: vi.fn().mockResolvedValue(null) },
       address: { findFirst: vi.fn() },
       shippingRate: {
         findUnique: vi.fn().mockResolvedValue({
@@ -80,17 +87,17 @@ describe('OrdersRepository checkout', () => {
       expect.objectContaining({
         where: {
           id: { in: [variantId] },
-          isPublished: true,
-          product: { isPublished: true },
+          status: 'active', deletedAt: null,
+          product: { is: { status: 'active', deletedAt: null } },
         },
       }),
     );
-    expect(tx.$queryRaw).toHaveBeenCalledOnce();
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
     expect(tx.$queryRaw.mock.calls[0][0].sql).toContain(
-      '"stockQuantity" >= requested.quantity',
+      '"stockQty" >= requested.quantity',
     );
     expect(tx.$queryRaw.mock.calls[0][0].sql).toContain(
-      '"stockQuantity" - requested.quantity',
+      '"stockQty" - requested.quantity',
     );
     const create = tx.order.create.mock.calls[0][0];
     expect(create.data).toMatchObject({
@@ -111,7 +118,7 @@ describe('OrdersRepository checkout', () => {
           },
         ],
       },
-      payments: {
+      payment: {
         create: {
           method: 'CASH_ON_DELIVERY',
           status: PaymentStatus.UNPAID,
@@ -135,6 +142,9 @@ describe('OrdersRepository checkout', () => {
         findMany: vi.fn().mockResolvedValue([sampleVariant()]),
       },
       $queryRaw: vi.fn().mockResolvedValue([{ id: variantId }]),
+      $executeRaw: vi.fn(),
+      thana: { findUnique: vi.fn().mockResolvedValue(thana) },
+      deliveryZoneConfig: { findUnique: vi.fn().mockResolvedValue(null) },
       address: { findFirst: vi.fn().mockResolvedValue(null) },
       shippingRate: { findUnique: vi.fn() },
       order: { create: vi.fn().mockResolvedValue({ id: 'order-2' }) },
@@ -159,18 +169,13 @@ describe('OrdersRepository checkout', () => {
       area: 'Gulshan',
       addressLine: 'House',
       postalCode: null,
+      thanaId,
     });
-    tx.shippingRate.findUnique.mockResolvedValue({
-      isActive: false,
-      charge: new Prisma.Decimal(100),
-    });
+    tx.thana.findUnique.mockResolvedValueOnce({ ...thana, isDeliverable: false });
     await expect(
       repository.createCheckout(userId, 'NST-2', input),
     ).rejects.toBeInstanceOf(ConflictException);
-    tx.shippingRate.findUnique.mockResolvedValue({
-      isActive: true,
-      charge: new Prisma.Decimal(100),
-    });
+    tx.$queryRaw.mockResolvedValueOnce([{ id: variantId }]).mockResolvedValueOnce([]);
     await repository.createCheckout(userId, 'NST-2-SAVED', input);
     expect(tx.order.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -192,6 +197,8 @@ describe('OrdersRepository checkout', () => {
         findMany: vi.fn().mockResolvedValue([sampleVariant()]),
       },
       $queryRaw: vi.fn().mockResolvedValue([]),
+      thana: { findUnique: vi.fn().mockResolvedValue(thana) },
+      deliveryZoneConfig: { findUnique: vi.fn().mockResolvedValue(null) },
       address: { findFirst: vi.fn() },
       shippingRate: {
         findUnique: vi
@@ -296,7 +303,7 @@ describe('OrdersRepository order lifecycle', () => {
     ).resolves.toMatchObject({ status: OrderStatus.CANCELLED });
     expect(tx.$queryRaw).toHaveBeenCalledOnce();
     expect(tx.$queryRaw.mock.calls[0][0].sql).toContain(
-      '"stockQuantity" + reserved.quantity',
+      '"stockQty" + reserved.quantity',
     );
     expect(tx.orderItem.updateMany).toHaveBeenCalledWith({
       where: { id: { in: [itemId] }, stockReserved: true },
@@ -366,6 +373,7 @@ describe('OrdersRepository order lifecycle', () => {
       order: {
         findMany: vi.fn().mockResolvedValue([]),
         count: vi.fn().mockResolvedValue(0),
+        aggregate: vi.fn().mockResolvedValue({ _sum: { totalAmount: null } }),
         findUnique: vi.fn().mockResolvedValue({
           id: 'order-1',
           status: OrderStatus.PROCESSING,
@@ -393,28 +401,24 @@ describe('OrdersRepository order lifecycle', () => {
       repository.updateStatus('order-1', userId, {
         status: 'CANCELLED',
         isPublic: true,
-      }),
+      }, 4),
     ).resolves.toMatchObject({ id: 'order-1' });
     expect(tx.order.updateMany).toHaveBeenCalledWith({
       where: { id: 'order-1', status: OrderStatus.PROCESSING, version: 4 },
-      data: { status: 'CANCELLED', version: { increment: 1 } },
+      data: { status: 'CANCELLED', version: { increment: 1 }, cancelReason: undefined },
     });
     expect(tx.$queryRaw).toHaveBeenCalledOnce();
   });
 
   it('records COD payment results and admin remarks, and handles payment races', async () => {
     const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      $executeRaw: vi.fn(),
       payment: {
-        findFirst: vi.fn().mockResolvedValue({
-          id: 'payment-1',
-          status: PaymentStatus.UNPAID,
-          amount: new Prisma.Decimal(100),
-          currency: 'BDT',
-        }),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-        findUnique: vi
-          .fn()
-          .mockResolvedValue({ id: 'payment-1', status: PaymentStatus.PAID }),
+        findUnique: vi.fn(async ({ where }) => where.orderId
+          ? { id: 'payment-1', status: PaymentStatus.UNPAID, method: 'CASH', amount: new Prisma.Decimal(100), currency: 'BDT', order: { metadata: null } }
+          : { id: 'payment-1', status: PaymentStatus.PAID }),
       },
       order: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       transaction: {
@@ -438,8 +442,7 @@ describe('OrdersRepository order lifecycle', () => {
       data: expect.objectContaining({
         status: 'SUCCESS',
         amount: new Prisma.Decimal(100),
-        gatewayTransactionId: 'cash-receipt-1',
-        metadata: { source: 'admin', actorId: userId },
+        metadata: { source: 'admin', actorId: userId, manualReference: 'cash-receipt-1' },
       }),
     });
     await expect(
@@ -467,8 +470,9 @@ describe('OrdersRepository order lifecycle', () => {
       currency: 'BDT',
     };
     const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
       payment: {
-        findFirst: vi
+        findUnique: vi
           .fn()
           .mockResolvedValueOnce(null)
           .mockResolvedValueOnce({ ...payment, status: PaymentStatus.PAID }),
@@ -528,6 +532,9 @@ describe('OrdersRepository order lifecycle', () => {
 
   it('rejects returns for missing orders or items and manages return/shipping records', async () => {
     const tx = {
+      division: { upsert: vi.fn().mockResolvedValue({ id: 'division-1' }) },
+      district: { upsert: vi.fn().mockResolvedValue({ id: 'district-1' }) },
+      thana: { upsert: vi.fn().mockResolvedValue({ shippingFee: new Prisma.Decimal('50.00') }) },
       order: {
         findFirst: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({
           id: 'order-1',
@@ -550,12 +557,7 @@ describe('OrdersRepository order lifecycle', () => {
         findUnique: vi.fn().mockResolvedValue({ id: 'return-1' }),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
-      shippingRate: {
-        findMany: vi.fn().mockResolvedValue([]),
-        upsert: vi
-          .fn()
-          .mockResolvedValue({ charge: new Prisma.Decimal('50.00') }),
-      },
+      division: { findMany: vi.fn().mockResolvedValue([]) },
     } as unknown as PrismaService;
     const repository = new OrdersRepository(db);
     await expect(
@@ -572,15 +574,12 @@ describe('OrdersRepository order lifecycle', () => {
         status: 'APPROVED',
       }),
     ).resolves.toMatchObject({ count: 1 });
-    await expect(repository.listShippingRates()).resolves.toEqual([]);
+    await expect(repository.listDeliveryAreas()).resolves.toEqual([]);
     await expect(
-      repository.saveShippingRate({
-        region: 'Dhaka',
-        city: 'Dhaka',
-        area: 'Gulshan',
-        charge: '50.00',
-        isActive: true,
+      repository.saveDeliveryArea({
+        division: 'Dhaka', district: 'Dhaka', thana: 'Gulshan',
+        deliveryZone: 'INSIDE_DHAKA', shippingFee: '50.00', isDeliverable: true,
       }),
-    ).resolves.toMatchObject({ charge: new Prisma.Decimal('50.00') });
+    ).resolves.toMatchObject({ shippingFee: new Prisma.Decimal('50.00') });
   });
 });

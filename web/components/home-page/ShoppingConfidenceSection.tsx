@@ -1,0 +1,13 @@
+import Image from "next/image";
+import { HomePageArrowRightIcon, HomePageDesignIcon } from "./nestt-furniture-home-page-icons";
+const cards = [
+  {title:"Delivery & Installation", image:"delivery", icon:"delivery", description:"Learn about delivery and installation for your order."},
+  {title:"Returns & Exchanges", image:"returns", icon:"returns", description:"Ask about return and exchange eligibility for your furniture."},
+  {title:"Payment & EMI", image:"payment", icon:"financing", description:"Explore available payment methods and EMI options."},
+  {title:"Warranty & Care", image:"warranty", icon:"warranty", description:"Find out about product warranty and care guidance."},
+];
+export function ShoppingConfidenceSection() {
+  return <section id="service-benefits" aria-labelledby="confidence-title" className="  py-4"><div className="sectionarea"><div className="mb-8 text-center"><h2 id="confidence-title" className="text-[30px] font-bold tracking-[-0.035em] md:text-[40px]">Shop with Confidence</h2><p className="mt-2 text-base text-[#575757] md:text-lg">A smooth and reliable shopping experience, from checkout to your home.</p></div>
+  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{cards.map(({title,image,icon,description})=><article key={title} className="flex flex-col overflow-hidden rounded-[3px] border border-[#dedede] bg-white"><div className="relative aspect-[2.1] bg-[#eee9e3]"><Image src={`/assets/home-sections/${image}.webp`} alt="" fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" className="object-cover" /></div><div className="flex flex-1 flex-col p-5"><div className="flex items-center gap-3"><HomePageDesignIcon name={icon} className="size-8" /><h3 className="text-base font-bold leading-tight lg:text-lg">{title}</h3></div><p className="mt-4 flex-1 text-sm leading-6 text-[#444]">{description}</p><a href={`mailto:care@nestt.com?subject=${encodeURIComponent(title)}`} className="mt-4 inline-flex w-fit items-center gap-2 text-sm font-semibold text-[#f15a22] hover:underline">View details <HomePageArrowRightIcon className="size-5" /></a></div></article>)}</div>
+  <div className="mt-8 flex flex-wrap items-center gap-4 bg-[#f8f5f2] p-5 sm:px-7"><HomePageDesignIcon name="headset" className="size-9" /><h3 className="text-xl font-bold">Need help choosing?</h3><p className="flex-1 text-sm text-[#575757]">Our customer care team is here to help you find the right furniture for your space.</p><a href="mailto:care@nestt.com" className="inline-flex min-h-12 items-center gap-4 bg-[#f15a22] px-5 text-sm font-semibold text-white hover:bg-[#d74a15]">Contact customer care <HomePageArrowRightIcon className="size-5" /></a></div></div></section>;
+}

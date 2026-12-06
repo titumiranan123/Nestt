@@ -36,6 +36,7 @@ function makeRepository(tx: object) {
 
 function pricingTx() {
   return {
+    $executeRaw: vi.fn().mockResolvedValue(1),
     productVariant: { findMany: vi.fn().mockResolvedValue([variant]) },
     coupon: {
       findUnique: vi.fn().mockResolvedValue({
@@ -129,6 +130,7 @@ describe('admin order workspace', () => {
 
   it('records only the outstanding balance when a POS deposit is settled', async () => {
     const tx = {
+      $executeRaw: vi.fn().mockResolvedValue(1),
       $queryRaw: vi.fn().mockResolvedValue([]),
       payment: {
         findUnique: vi

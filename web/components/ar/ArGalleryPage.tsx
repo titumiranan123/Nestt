@@ -23,8 +23,6 @@ export function ArGalleryPage({ assets = [], fromProduct = false }: { assets?: A
           <p className="mt-4 max-w-2xl text-base leading-6 text-[#706c64]">Rotate a model in 3D or place it on the supported surface with a compatible phone.</p>
         </section>
 
-        <Link href="/room-planner" className="mt-7 inline-flex min-h-12 items-center justify-center bg-[#f15a22] px-5 text-center text-sm font-semibold text-white transition-colors hover:bg-[#d74a15] active:bg-[#ba4317] max-sm:w-full">Open room designer ↗</Link>
-
         {!!assets.length && <AssetCollection title="Product models" assets={assets} />}
         <AssetCollection title="Sample models" assets={arAssets} fromProduct={fromProduct} />
       </main>

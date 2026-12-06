@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
 import { homePageFont } from "@/lib/fonts";
 import { defaultVariant, type ProductDetail } from "@/lib/catalog";
 import { NesttFurnitureHomePageFooter } from "@/components/home-page/NesttFurnitureHomePageFooter";
@@ -9,6 +8,7 @@ import { LiveProductSimilarSection } from "./LiveProductSimilarSection";
 import { ProductGallery } from "./ProductGallery";
 import { ProductPurchasePanel } from "./ProductPurchasePanel";
 import { ProductInfoDrawer, type ProductInfoSection } from "./ProductInfoDrawer";
+import { useProductVariant } from "./useProductVariant";
 
 export function ProductDetailsPage({
   product, designPreview = false, similarProducts, recommendationsEnabled = false, recommendationTracking = false,
@@ -19,16 +19,8 @@ export function ProductDetailsPage({
   recommendationsEnabled?: boolean;
   recommendationTracking?: boolean;
 }) {
-  const searchParams = useSearchParams();
-  const variantId = searchParams.get("variant");
+  const { variant, selectVariant } = useProductVariant(product);
   const [activeInfo, setActiveInfo] = useState<ProductInfoSection | null>(null);
-  const variant = product.variants?.find((item) => item.id === variantId) ?? defaultVariant(product);
-
-  function selectVariant(id: string) {
-    const url = new URL(window.location.href);
-    url.searchParams.set("variant", id);
-    window.history.replaceState(null, "", url);
-  }
 
   const specs = new Map(
     (product.specification?.specs ?? []).map((item) => [item.label.toLowerCase(), item]),
@@ -46,18 +38,21 @@ export function ProductDetailsPage({
   if (description) information.push("Description");
   if (features.length) information.push("Features");
   if (specification.image || specs.size) information.push("Specifications");
+  if (product.careItems?.length || typeof product.assemblyRequired === "boolean" || (product.assemblyDuration ?? 0) > 0 || product.assemblyPdfUrl) information.push("Care & Assembly");
 
   return (
     <div className={`${homePageFont.className} bg-white text-[#191919] [font-variation-settings:'opsz'_14]`}>
       <main>
-        <div data-product-layout className={`mx-auto grid max-w-[1440px] items-start gap-6 px-4 pb-8 pt-4 md:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] md:gap-7 lg:grid-cols-[minmax(0,219fr)_minmax(0,130fr)] lg:gap-3 lg:pb-4 ${designPreview ? "lg:min-h-[1126px]" : ""}`}>
-          <ProductGallery
-            key={variant?.id ?? product.id}
-            variant={variant}
-            fallbackMedia={defaultVariant(product)?.media}
-            productName={product.name}
-            onDimensions={information.includes("Specifications") ? () => setActiveInfo("Specifications") : undefined}
-          />
+        <div data-product-layout className="mx-auto grid max-w-[1440px] items-start gap-6 px-4 pb-8 pt-4 md:grid-cols-2 md:gap-7 lg:gap-3 lg:pb-4">
+          <div className="min-w-0 md:sticky md:top-20 md:max-h-[calc(100dvh-5rem)] md:overflow-y-auto">
+            <ProductGallery
+              key={variant?.id ?? product.id}
+              variant={variant}
+              fallbackMedia={defaultVariant(product)?.media}
+              productName={product.name}
+              onDimensions={information.includes("Specifications") ? () => setActiveInfo("Specifications") : undefined}
+            />
+          </div>
           <ProductPurchasePanel
             designPreview={designPreview}
             product={product}
@@ -85,6 +80,7 @@ export function ProductDetailsPage({
         description={description}
         features={features}
         specification={specification}
+        product={product}
         onClose={() => setActiveInfo(null)}
       />
     </div>

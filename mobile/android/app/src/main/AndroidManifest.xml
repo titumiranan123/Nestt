@@ -17,6 +17,7 @@
       android:usesCleartextTraffic="${usesCleartextTraffic}"
       android:supportsRtl="true">
       <meta-data android:name="com.google.ar.core" android:value="optional" />
+      <activity android:name=".EmulatorARActivity" android:screenOrientation="landscape" android:enabled="${emulatorArEnabled}" android:exported="false" />
       <activity
         android:name=".MainActivity"
         android:label="@string/app_name"

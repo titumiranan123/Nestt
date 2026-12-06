@@ -250,6 +250,7 @@ export function OrdersPage() {
                 key={p}
                 className={`account-button ${currentPage === p ? "primary" : ""}`}
                 aria-current={currentPage === p ? "page" : undefined}
+                aria-label={`Page ${p}`}
                 onClick={() => setPage(p)}
               >
                 {p}

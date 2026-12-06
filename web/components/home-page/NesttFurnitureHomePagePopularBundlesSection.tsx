@@ -12,8 +12,8 @@ const bundles = [
 
 export function NesttFurnitureHomePagePopularBundlesSection({ designPreview }: { designPreview: boolean }) {
   return (
-    <section id="popular-bundles" aria-labelledby="popular-bundles-title" className="bg-white px-5 py-12 sm:px-6">
-      <div className="mx-auto max-w-[1392px]">
+    <section id="popular-bundles" aria-labelledby="popular-bundles-title" className="bg-white py-12">
+      <div className="sectionarea">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 sm:mb-8">
           <div className="grid gap-1">
             <p className="flex items-center gap-1.5 text-[11px] font-bold leading-[17px] tracking-[1.1px] text-[#f15a22]">

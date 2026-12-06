@@ -78,6 +78,7 @@ export class UploadsService {
         { contains: `${path}#` },
       ].map((filter) => ({ ...filter, mode: 'insensitive' as const }));
       const uses = await Promise.all([
+        tx.roomScene.findFirst({ where: { OR: references.map((thumbnailUrl) => ({ thumbnailUrl })) }, select }),
         tx.collection.findFirst({
           where: { OR: references.map((thumbnail) => ({ thumbnail })) },
           select,
@@ -107,7 +108,7 @@ export class UploadsService {
       ]);
       if (uses.some(Boolean)) {
         throw new ConflictException(
-          'Remove this file from the product, collection, or bundle using it before deleting it.',
+          'Remove this file from the room, product, collection, or bundle using it before deleting it.',
         );
       }
 

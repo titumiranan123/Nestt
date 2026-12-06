@@ -5,7 +5,7 @@ import { HomePageDesignIcon } from "./nestt-furniture-home-page-icons";
 export function NesttFurnitureHomePageHardwoodPromotionSection({ designPreview }: { designPreview: boolean }) {
   return (
     <section id="offers" aria-labelledby="hardwood-promotion-title"
-      className="grid items-center gap-8 overflow-hidden border border-[#e5e5ea] bg-[#1a1a1a] p-6 text-white sm:p-10 lg:grid-cols-12 lg:p-12">
+      className="sectionarea grid items-center gap-8 overflow-hidden border border-[#e5e5ea] bg-[#1a1a1a] p-6 text-white sm:p-10 lg:grid-cols-12 lg:p-12">
       <div className="grid justify-items-start gap-4 lg:col-span-7">
         <p className="inline-flex items-center gap-2 rounded-full bg-[#f15a22] px-3 py-1 text-[11px] font-bold uppercase leading-[16.5px] tracking-[0.55px]">
           <HomePageDesignIcon name="offer" /> Nestt Festive Mega Savings

@@ -1,20 +1,20 @@
+import { TrustedCompanies } from "@/components/shared/TrustedCompanies";
+import { NewlyReleasedShorts } from "@/components/shorts/NewlyReleasedShorts";
 import { Suspense } from "react";
-import { NesttFurnitureHomePageBestSellingProductsSection } from "./NesttFurnitureHomePageBestSellingProductsSection";
-import { NesttFurnitureHomePageBudgetSection } from "./NesttFurnitureHomePageBudgetSection";
-import { NesttFurnitureHomePageCategoryShoppingSection } from "./NesttFurnitureHomePageCategoryShoppingSection";
-import { NesttFurnitureHomePageDesignCircleSection } from "./NesttFurnitureHomePageDesignCircleSection";
-import { NesttFurnitureHomePageFooter } from "./NesttFurnitureHomePageFooter";
-import { NesttFurnitureHomePageFurnitureExperienceSection } from "./NesttFurnitureHomePageFurnitureExperienceSection";
-import { NesttFurnitureHomePageHardwoodPromotionSection } from "./NesttFurnitureHomePageHardwoodPromotionSection";
-import { HeroSection } from "./HeroSection";
-import { NesttFurnitureHomePagePopularBundlesSection } from "./NesttFurnitureHomePagePopularBundlesSection";
-import { NesttFurnitureHomePageRecommendedProductsSection } from "./NesttFurnitureHomePageRecommendedProductsSection";
-import { NesttFurnitureHomePageRoomFitSection } from "./NesttFurnitureHomePageRoomFitSection";
+import { HeroSectionData, HeroSectionFallback } from "./HeroSectionData";
 import { NesttFurnitureHomePageRoomShoppingSection } from "./NesttFurnitureHomePageRoomShoppingSection";
-import { NesttFurnitureHomePageServiceBenefitsSection } from "./NesttFurnitureHomePageServiceBenefitsSection";
-import { NesttFurnitureHomePageTestimonialsSection } from "./NesttFurnitureHomePageTestimonialsSection";
+import { PopularFurnitureSection } from "./PopularFurnitureSection";
+import { NesttFurnitureHomePageRecommendedProductsSection } from "./NesttFurnitureHomePageRecommendedProductsSection";
+import { NesttFurnitureHomePageBudgetSection } from "./NesttFurnitureHomePageBudgetSection";
 import { NesttFurnitureHomePageFreshArrivalsSection } from "./NesttFurnitureHomePageFreshArrivalsSection";
-import { NesttFurnitureHomePageVirtualShowroomSection } from "./NesttFurnitureHomePageVirtualShowroomSection";
+import { NesttFurnitureHomePageHardwoodPromotionSection } from "./NesttFurnitureHomePageHardwoodPromotionSection";
+import { OfficeCollectionSection } from "./OfficeCollectionSection";
+import { GetTheLookData } from "./GetTheLookData";
+import { ExperienceSection } from "./ExperienceSection";
+import { NesttFurnitureHomePageRoomFitSection } from "./NesttFurnitureHomePageRoomFitSection";
+import { ShoppingConfidenceSection } from "./ShoppingConfidenceSection";
+import { BrandQualitySection } from "./BrandQualitySection";
+import { NesttFurnitureHomePageFooter } from "./NesttFurnitureHomePageFooter";
 import { homePageAccentFont, homePageFont, siteFont } from "@/lib/fonts";
 
 export function NesttFurnitureHomePage({
@@ -27,47 +27,33 @@ export function NesttFurnitureHomePage({
       className={`${homePageFont.className} ${homePageAccentFont.variable} ${siteFont.variable} relative overflow-x-clip bg-white text-[#191919] [font-variation-settings:'opsz'_14]`}
     >
       <main>
-        <HeroSection />
-        <NesttFurnitureHomePageFurnitureExperienceSection />
-        <NesttFurnitureHomePageRoomShoppingSection />
-        <Suspense fallback={null}>
-          <NesttFurnitureHomePageCategoryShoppingSection
-            designPreview={designPreview}
-          />
+        <Suspense fallback={<HeroSectionFallback />}>
+          <HeroSectionData designPreview={designPreview} />
         </Suspense>
-        <NesttFurnitureHomePageBudgetSection />
+        <NesttFurnitureHomePageRoomShoppingSection />
+        <PopularFurnitureSection />
         <Suspense fallback={null}>
           <NesttFurnitureHomePageRecommendedProductsSection
             designPreview={designPreview}
           />
         </Suspense>
-        <div className="bg-[#f5f5f5] px-5 py-12 sm:px-6">
-          <div className="mx-auto flex max-w-[1392px] flex-col gap-12">
-            <NesttFurnitureHomePageHardwoodPromotionSection
-              designPreview={designPreview}
-            />
-            <Suspense fallback={null}>
-              <NesttFurnitureHomePageFreshArrivalsSection
-                designPreview={designPreview}
-              />
-            </Suspense>
-          </div>
-        </div>
-        <NesttFurnitureHomePagePopularBundlesSection
+        <NesttFurnitureHomePageHardwoodPromotionSection
           designPreview={designPreview}
         />
-        <NesttFurnitureHomePageVirtualShowroomSection />
+        <NesttFurnitureHomePageBudgetSection />
         <Suspense fallback={null}>
-          <NesttFurnitureHomePageBestSellingProductsSection
-            designPreview={designPreview}
-          />
+          <NesttFurnitureHomePageFreshArrivalsSection />
         </Suspense>
+        <OfficeCollectionSection />
+        <Suspense fallback={null}>
+          <GetTheLookData />
+        </Suspense>
+        <ExperienceSection />
+        <TrustedCompanies />
+        <BrandQualitySection />
+        <NewlyReleasedShorts />
         <NesttFurnitureHomePageRoomFitSection />
-        <div className="mx-auto max-w-[1440px] space-y-12 px-5 py-16 sm:px-6">
-          <NesttFurnitureHomePageServiceBenefitsSection />
-          <NesttFurnitureHomePageTestimonialsSection />
-        </div>
-        <NesttFurnitureHomePageDesignCircleSection />
+        <ShoppingConfidenceSection />
       </main>
       <NesttFurnitureHomePageFooter />
     </div>

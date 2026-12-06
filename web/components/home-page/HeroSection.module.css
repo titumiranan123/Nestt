@@ -1,0 +1,14 @@
+.enterNext, .enterPrevious { animation: hero-enter 850ms ease-out both; }
+.exitNext, .exitPrevious { animation: hero-exit 850ms ease-out both; }
+.copyEnter { animation: hero-copy 550ms ease-out 200ms both; }
+@keyframes hero-enter { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: scale(1); } }
+@keyframes hero-exit { from { opacity: 1; } to { opacity: 0; } }
+@keyframes hero-copy { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 767px) {
+  @keyframes hero-enter { from { opacity: 0; transform: scale(1.015); } to { opacity: 1; transform: scale(1); } }
+  @keyframes hero-copy { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .enterNext, .exitNext, .enterPrevious, .exitPrevious, .copyEnter { animation: none; }
+  .exitNext, .exitPrevious { visibility: hidden; }
+}

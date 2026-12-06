@@ -10,6 +10,7 @@ describe('AuthController', () => {
       'requestLinkEmail', 'verifyLinkEmail', 'requestLinkPhone', 'verifyLinkPhone',
       'refresh', 'logout', 'me',
     ].map((method) => [method, vi.fn()]));
+    auth.loginEmail.mockResolvedValue({ user: { id: 'user-1' } });
     const controller = new AuthController(auth as unknown as AuthService);
     const req = { ip: '127.0.0.1', authUserId: 'user-1' } as never;
 

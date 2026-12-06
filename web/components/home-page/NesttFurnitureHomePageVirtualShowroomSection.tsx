@@ -10,13 +10,13 @@ const showroomFeatures = [
 
 export function NesttFurnitureHomePageVirtualShowroomSection() {
   return (
-    <section id="showrooms" aria-labelledby="showroom-title" className="px-5 py-12">
-      <div className="relative isolate mx-auto max-w-[1400px] overflow-hidden border border-[#e5e5ea] bg-black text-white">
+    <section id="showrooms" aria-labelledby="showroom-title" className="sectionarea py-4">
+      <div className="relative isolate overflow-hidden border border-[#e5e5ea] bg-black text-white">
         <div className="absolute inset-[-14px_0_-4px_-31px] -z-20">
           <Image src="/assets/figma-home/showroom.png" alt="" fill sizes="100vw" className="object-cover opacity-50" />
         </div>
         <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#000,rgba(0,0,0,0.8)_50%,transparent)]" />
-        <div className="flex max-w-[672px] flex-col items-start gap-9 p-6 sm:p-10 lg:p-16">
+        <div className="flex max-w-[672px] flex-col items-start gap-8 p-6 sm:p-8">
           <div className="grid gap-6">
             <div className="grid justify-items-start gap-4">
               <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-[13px] py-[5px] font-[family-name:var(--font-nestt-montserrat)] text-[10px] font-bold leading-[15px] tracking-[1px] backdrop-blur-[6px]">

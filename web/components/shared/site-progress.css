@@ -1,0 +1,24 @@
+.product-loading-progress {
+  position: fixed;
+  z-index: 100;
+  inset: 0 0 auto;
+}
+
+.product-loading-progress__track {
+  display: block;
+  height: 4px;
+  background: #f15a2233;
+}
+
+.product-loading-progress__bar {
+  display: block;
+  height: 100%;
+  background: #f15a22;
+  transition: width 250ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-loading-progress__bar {
+    transition: none;
+  }
+}

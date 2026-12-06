@@ -12,7 +12,7 @@ function setup() {
     createCheckout: vi.fn(), listMine: vi.fn(), findMine: vi.fn(), cancelMine: vi.fn(),
     listAll: vi.fn(), findById: vi.fn(), updateStatus: vi.fn(), updatePaymentStatus: vi.fn(),
     addRemark: vi.fn(), requestReturn: vi.fn(), updateReturnStatus: vi.fn(), findReturnById: vi.fn(),
-    listShippingRates: vi.fn(), saveShippingRate: vi.fn(),
+    listDeliveryAreas: vi.fn(), saveDeliveryArea: vi.fn(),
     findCheckout: vi.fn().mockResolvedValue(null),
     checkoutPhone: vi.fn().mockResolvedValue('+8801712345678'),
   };
@@ -132,13 +132,14 @@ describe('OrdersService', () => {
     await expect(service.updateReturnStatus('missing', { status: 'APPROVED' })).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('delegates shipping rates and maps write failures', async () => {
+  it('delegates delivery areas and maps write failures', async () => {
     const { repository, service } = setup();
-    repository.listShippingRates.mockResolvedValue([]);
-    repository.saveShippingRate.mockResolvedValue({ charge: new Prisma.Decimal('90.00') });
-    await expect(service.listShippingRates()).resolves.toEqual([]);
-    await expect(service.saveShippingRate({ region: 'Dhaka', city: 'Dhaka', area: 'Gulshan', charge: '90.00', isActive: true })).resolves.toMatchObject({ charge: new Prisma.Decimal('90.00') });
-    repository.saveShippingRate.mockRejectedValueOnce(prismaError('P2002'));
-    await expect(service.saveShippingRate({ region: 'Dhaka', city: 'Dhaka', area: 'Gulshan', charge: '90', isActive: true })).rejects.toBeInstanceOf(ConflictException);
+    const area = { division: 'Dhaka', district: 'Dhaka', thana: 'Gulshan', deliveryZone: 'INSIDE_DHAKA' as const, shippingFee: '90.00', isDeliverable: true };
+    repository.listDeliveryAreas.mockResolvedValue([]);
+    repository.saveDeliveryArea.mockResolvedValue(area);
+    await expect(service.listDeliveryAreas()).resolves.toEqual([]);
+    await expect(service.saveDeliveryArea(area)).resolves.toMatchObject(area);
+    repository.saveDeliveryArea.mockRejectedValueOnce(prismaError('P2002'));
+    await expect(service.saveDeliveryArea(area)).rejects.toBeInstanceOf(ConflictException);
   });
 });

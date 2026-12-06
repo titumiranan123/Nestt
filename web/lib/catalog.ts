@@ -20,6 +20,7 @@ export type CatalogAttribute = {
 };
 export type ProductVariant = {
   id: string;
+  slug?: string;
   name: string;
   price: number | string;
   isDefault?: boolean;

@@ -9,6 +9,7 @@ type RecommendationCard = ProductBadgeFlags & {
   avgRating: string | null;
   totalReviews: number;
   variantId: string;
+  variantSlug?: string;
   variantName: string;
   price: string;
   image: { url: string; alt: string | null } | null;

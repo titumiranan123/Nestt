@@ -73,7 +73,7 @@ export function HomePageRecommendedCarousel({
         </div>
       </div>
       <div id={railId} ref={rail}
-        className="grid auto-cols-[calc((100%-12px)/2)] grid-flow-col gap-3 overflow-x-auto [scrollbar-width:none] sm:auto-cols-[calc((100%-24px)/3)] lg:auto-cols-[calc((100%-36px)/4)] snap-x snap-mandatory">
+        className="grid auto-cols-[calc((100%-12px)/2)] grid-flow-col gap-3 overflow-x-auto [scrollbar-width:none] sm:auto-cols-[calc((100%-24px)/3)] lg:auto-cols-[calc((100%-36px)/4)] 2xl:auto-cols-[calc((100%-48px)/5)] snap-x snap-mandatory">
         {children}
       </div>
     </>

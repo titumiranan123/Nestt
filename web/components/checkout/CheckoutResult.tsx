@@ -126,7 +126,7 @@ export function CheckoutResult({ status, confirmation, summary, preview, orderPl
   return (
     <div className="checkout-result" data-outcome={status}>
       <main className="shell main">
-        <nav aria-label="Breadcrumb" className="breadcrumb">
+        <nav aria-label="Breadcrumb" className="breadcrumb !text-[13px] sm:!text-sm">
           <Link href="/">Home</Link><Icon name="chevron" size={12} />
           <Link href="/checkout">Checkout</Link><Icon name="chevron" size={12} />
           <span aria-current="page">{confirmation ? "Confirmation" : "Payment result"}</span>
@@ -135,33 +135,33 @@ export function CheckoutResult({ status, confirmation, summary, preview, orderPl
         <div className="columns">
           <section className="content" aria-labelledby="checkout-result-title">
             <div className="statusIcon"><Icon name={outcome.icon} size={36} /></div>
-            <h1 id="checkout-result-title">{outcome.title}</h1>
-            <p className="lead">{outcome.description}</p>
+            <h1 id="checkout-result-title" className="!text-[28px] !leading-tight sm:!text-4xl lg:!text-[42px]">{outcome.title}</h1>
+            <p className="lead !text-[15px] !leading-6 sm:!text-base sm:!leading-7">{outcome.description}</p>
 
             <div className="notice">
               <Icon name={outcome.noticeIcon} size={21} />
               <div>
-                <h2>{confirmation ? `Order ${confirmation.orderNumber}` : outcome.noticeTitle}</h2>
-                <p>{outcome.notice}</p>
+                <h2 className="!text-base !leading-6 sm:!text-lg">{confirmation ? `Order ${confirmation.orderNumber}` : outcome.noticeTitle}</h2>
+                <p className="!text-sm !leading-6 sm:!text-[15px]">{outcome.notice}</p>
                 {confirmation?.addressSaveFailed && <p>Your shipping address was used for this order. Save it for future orders in <Link href="/account/addresses" className="underline">your address book</Link>.</p>}
               </div>
             </div>
 
             <div className="actions">
-              <Link href={confirmation?.orderHref ?? orderHref ?? "/checkout"} className="action primary">
+              <Link href={confirmation?.orderHref ?? orderHref ?? "/checkout"} className="action primary !text-sm sm:!text-base">
                 {orderActionLabel ?? outcome.primary}<Icon name="arrow" size={17} />
               </Link>
               {status === "cancelled" || orderPlacementFailed ? (
-                orderHref ? <Link href="/checkout" className="action">Try checkout again</Link> :
+                orderHref ? <Link href="/checkout" className="action !text-sm sm:!text-base">Try checkout again</Link> :
                   <CheckoutResultCartButton label="View cart" className="action" />
               ) : (
-                <Link href={confirmation ? "/products" : orderHref ? "/checkout" : "/checkout#payment-method"} className="action">
+                <Link href={confirmation ? "/products" : orderHref ? "/checkout" : "/checkout#payment-method"} className="action !text-sm sm:!text-base">
                   {confirmation ? "Continue shopping" : orderHref ? "Try checkout again" : "Change payment method"}
                 </Link>
               )}
             </div>
 
-            <div className="support">
+            <div className="support !text-sm sm:!text-[15px]">
               <Icon name="help" size={17} />
               <span>Need help?</span>
               <a href="mailto:hello@nestt.com">Contact Nestt support</a>
@@ -174,7 +174,7 @@ export function CheckoutResult({ status, confirmation, summary, preview, orderPl
             )}
             <div className="receipt">
               <div className="summaryHeader">
-                <h2 id="checkout-summary-title">{confirmation || invoice ? "Order summary" : "Cart summary"}</h2>
+                <h2 id="checkout-summary-title" className="!text-lg !leading-6 sm:!text-xl">{confirmation || invoice ? "Order summary" : "Cart summary"}</h2>
                 {multipleLines && <span>{itemCount} items</span>}
               </div>
               <ul id={itemsId} className={multipleLines ? "items itemsWithPhotos" : "items"}>
@@ -182,20 +182,20 @@ export function CheckoutResult({ status, confirmation, summary, preview, orderPl
                   <li key={item.id}>
                     {multipleLines && <ItemImage key={item.image} src={item.image} />}
                     <div className="itemDetails">
-                      <strong>{item.name}</strong>
-                      <p>{item.variant && `${item.variant} · `}Qty {item.quantity}</p>
+                      <strong className="!text-sm !leading-5 sm:!text-base">{item.name}</strong>
+                      <p className="!text-[13px] !leading-5 sm:!text-sm">{item.variant && `${item.variant} · `}Qty {item.quantity}</p>
                     </div>
                     <Amount value={item.lineTotal} />
                   </li>
                 ))}
               </ul>
               {canExpand && (
-                <button type="button" className="summaryItemsToggle" aria-expanded={expanded} aria-controls={itemsId}
+                <button type="button" className="summaryItemsToggle !text-sm" aria-expanded={expanded} aria-controls={itemsId}
                   onClick={() => setExpanded((value) => !value)}>
                   {expanded ? "Show fewer items" : "Show all items"}
                 </button>
               )}
-              <dl>
+              <dl className="!text-sm sm:!text-base">
                 <div className="shipping">
                   <dt>Delivery</dt><dd><Amount value={summary.delivery} /></dd>
                 </div>
@@ -204,7 +204,7 @@ export function CheckoutResult({ status, confirmation, summary, preview, orderPl
                   <dd><Amount value={summary.total} /></dd>
                 </div>
               </dl>
-              <p className="payment">{confirmation?.paymentLabel ?? outcome.title}</p>
+              <p className="payment !text-sm">{confirmation?.paymentLabel ?? outcome.title}</p>
               {invoice && <div className="invoiceDownload">
                 <CheckoutInvoiceButton {...invoice} className="action" />
               </div>}
@@ -217,7 +217,7 @@ export function CheckoutResult({ status, confirmation, summary, preview, orderPl
         </div>
       </main>
 
-      <footer className="shell footer">
+      <footer className="shell footer !text-[13px] sm:!text-sm">
         <span>© Nestt Furniture</span>
         {preview && <span>Design preview · Sample order</span>}
       </footer>

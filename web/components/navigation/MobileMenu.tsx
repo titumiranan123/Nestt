@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MobileAccountLink } from "./MobileAccountLink";
 import { navigationItems } from "./navigation-data";
 
 export function MobileMenu({ onNavigate }: { onNavigate: () => void }) {
@@ -17,6 +18,7 @@ export function MobileMenu({ onNavigate }: { onNavigate: () => void }) {
           </div>}
         </div>
       ))}
+      <MobileAccountLink onNavigate={onNavigate} />
       <a href="mailto:hello@nestt.home" onClick={onNavigate} className="mt-6 inline-flex cursor-pointer text-xs text-[#77746f]">Need a hand? Talk to our team ↗</a>
     </nav>
   );

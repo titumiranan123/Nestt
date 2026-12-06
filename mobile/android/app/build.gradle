@@ -73,18 +73,24 @@ def enableProguardInReleaseBuilds = false
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
 android {
+    def emulatorTest = project.findProperty('nesttEmulatorAr') == 'true'
+    if (emulatorTest) {
+        sourceSets.main.java.srcDir 'src/emulatorSupport/java'
+        sourceSets.main.assets.srcDir 'src/emulatorSupport/assets'
+    }
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "com.nesttroomar"
     defaultConfig {
+        buildConfigField 'boolean', 'NESTT_EMULATOR_AR', emulatorTest.toString()
         applicationId "com.nesttroomar"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        manifestPlaceholders = [nesttLinkDomain: project.findProperty("nesttLinkDomain") ?: "nestt.example"]
-        versionCode (project.findProperty("NESTT_VERSION_CODE") ?: "1").toInteger()
-        versionName project.findProperty("NESTT_VERSION_NAME") ?: "1.0.0"
+        manifestPlaceholders = [nesttLinkDomain: project.findProperty("nesttLinkDomain") ?: "nestt.example", usesCleartextTraffic: "false", emulatorArEnabled: emulatorTest.toString()]
+        versionCode ((project.findProperty("NESTT_VERSION_CODE") ?: "1").toInteger())
+        versionName (project.findProperty("NESTT_VERSION_NAME") ?: "1.0.0")
     }
     signingConfigs {
         debug {
@@ -106,6 +112,7 @@ android {
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
+            manifestPlaceholders = [usesCleartextTraffic: "true"]
         }
         release {
             signingConfig signingConfigs.release
@@ -118,6 +125,12 @@ android {
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+    implementation("com.facebook.fresco:animated-gif:3.6.0")
+    if (project.findProperty('nesttEmulatorAr') == 'true') {
+        implementation('com.gorisse.thomas.sceneform:sceneform:1.23.0') {
+            exclude group: 'com.google.ar', module: 'core'
+        }
+    }
     implementation project(':gvr_common')
     implementation project(':arcore_client')
     implementation project(path: ':react_viro')

@@ -34,7 +34,8 @@ export const filterKeys = Object.keys(filterLabels) as FilterKey[];
 export const priceOptions: FilterOption[] = [
   { id: "under-25000", label: "Under ৳25,000" },
   { id: "25000-50000", label: "৳25,000–৳50,000" },
-  { id: "over-50000", label: "Over ৳50,000" },
+  { id: "50000-100000", label: "৳50,000–৳1,00,000" },
+  { id: "over-100000", label: "Over ৳1,00,000" },
 ];
 
 export const collectionOptions: FilterOption[] = [
@@ -69,6 +70,8 @@ export function matchesPrice(product: CatalogProduct, id: string) {
   if (price === undefined || product.isPriceOnRequest) return false;
   if (id === "under-25000") return price < 25000;
   if (id === "25000-50000") return price >= 25000 && price <= 50000;
+  if (id === "50000-100000") return price > 50000 && price <= 100000;
+  if (id === "over-100000") return price > 100000;
   return id === "over-50000" && price > 50000;
 }
 

@@ -12,8 +12,10 @@ export type Selections = Record<FilterKey, string[]>;
 
 export function ProductListingFilters({
   options, selected, onChange, onClear, newOnly, availableOnly, onNew, onAvailable,
-  sort, onSort, count, loading, designPreview,
+  sort, onSort, count, loading, designPreview, searchTerm, onClearSearch,
 }: {
+  searchTerm: string;
+  onClearSearch: () => void;
   options: Record<FilterKey, FilterOption[]>;
   selected: Selections;
   onChange: (key: FilterKey, values: string[]) => void;
@@ -34,7 +36,7 @@ export function ProductListingFilters({
   const chips = [...defaultKeys, ...extraKeys].flatMap((key) => selected[key].map((id) => ({
     key, id, label: options[key].find((item) => item.id === id)?.label ?? id,
   })));
-  const hasSelection = chips.length > 0 || newOnly || availableOnly;
+  const hasSelection = chips.length > 0 || newOnly || availableOnly || Boolean(searchTerm);
   const showSampleChips = designPreview && !hasSelection;
 
   useEffect(() => {
@@ -115,6 +117,7 @@ export function ProductListingFilters({
             className="cursor-pointer border border-[#e5e5ea] bg-[#fafafa] px-2 py-1 leading-4 hover:bg-[#f3f3f3]"
             onClick={() => onChange(key, selected[key].filter((value) => value !== id))}>{filterLabels[key]}: {label} ×</button>
         ))}
+        {searchTerm && <button type="button" className="cursor-pointer border border-[#e5e5ea] bg-[#fafafa] px-2 py-1 leading-4" onClick={onClearSearch} aria-label={`Remove search filter: ${searchTerm}`}>Search: {searchTerm} ×</button>}
         {newOnly && <button type="button" className="cursor-pointer border border-[#e5e5ea] bg-[#fafafa] px-2 py-1 leading-4" onClick={() => onNew(false)} aria-label="Remove New filter">New ×</button>}
         {availableOnly && <button type="button" className="cursor-pointer border border-[#e5e5ea] bg-[#fafafa] px-2 py-1 leading-4" onClick={() => onAvailable(false)} aria-label="Remove Available filter">Available ×</button>}
         {hasSelection && <button type="button" onClick={onClear} className="cursor-pointer p-1 font-semibold underline underline-offset-2">Clear filters</button>}

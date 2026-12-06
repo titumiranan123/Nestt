@@ -63,6 +63,9 @@ export function ProductsListingPage({ attributes, arVariantIds }: { attributes: 
   const availableOnly = params.get("available") === "true";
   const newOnly = params.get("new") === "true";
   const sort = params.get("sort") || "featured";
+  const heroProductIds = useMemo(() => new Set(params.getAll("product")), [params]);
+  const heroBrand = params.get("brand");
+  const searchTerm = (params.get("q") ?? "").trim().toLowerCase();
 
   const loadCatalog = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -159,6 +162,9 @@ export function ProductsListingPage({ attributes, arVariantIds }: { attributes: 
 
   const visibleProducts = useMemo(() => {
     const found = facets.filter(({ product, options, parentSlug }) => {
+      if (heroProductIds.size && !heroProductIds.has(product.id)) return false;
+      if (searchTerm && !`${product.name} ${product.category?.name ?? ""}`.toLowerCase().includes(searchTerm)) return false;
+      if (heroBrand && product.brand?.slug !== heroBrand) return false;
       const slug = product.category?.slug ?? "";
       if (selected.category.length && !selected.category.includes(slug) && !selected.category.includes(parentSlug ?? "")) return false;
       if (availableOnly && !inStock(product)) return false;
@@ -175,7 +181,7 @@ export function ProductsListingPage({ attributes, arVariantIds }: { attributes: 
     return found.sort((a, b) => Number(!!b.isFeatured) - Number(!!a.isFeatured) ||
       Number(!!b.isBestSeller) - Number(!!a.isBestSeller) ||
       (designProductOrder.get(a.slug) ?? 4) - (designProductOrder.get(b.slug) ?? 4));
-  }, [facets, selected, availableOnly, newOnly, sort]);
+  }, [facets, selected, availableOnly, newOnly, sort, heroProductIds, heroBrand, searchTerm]);
 
   function updateParams(update: (values: URLSearchParams) => void) {
     const url = new URL(window.location.href);
@@ -190,13 +196,14 @@ export function ProductsListingPage({ attributes, arVariantIds }: { attributes: 
     updateParams((query) => {
       query.delete("page");
       query.delete(key);
+      if (key === "category") query.delete("q");
       values.forEach((value) => query.append(key, value));
     });
   }
 
   function clearFilters() {
     updateParams((query) => {
-      [...filterKeys, "available", "new", "page"].forEach((key) => query.delete(key));
+      [...filterKeys, "available", "new", "page", "product", "brand", "q"].forEach((key) => query.delete(key));
     });
   }
 
@@ -222,7 +229,7 @@ export function ProductsListingPage({ attributes, arVariantIds }: { attributes: 
         <h1 className="mb-4 mt-1 text-center text-[clamp(28px,8.25vw,32px)] font-bold leading-tight text-balance sm:text-[40px] sm:leading-[52px]">{heading}</h1>
         <ProductCategoryStrip tiles={tiles} selected={selected.category} onSelect={(slug) => setValues("category", selected.category.length === 1 && selected.category[0] === slug ? [] : [slug])} />
 
-        <ProductListingFilters options={filterOptions} selected={selected} onChange={setValues} onClear={clearFilters}
+        <ProductListingFilters options={filterOptions} selected={selected} onChange={setValues} onClear={clearFilters} searchTerm={searchTerm} onClearSearch={() => setValues("q", [])}
           newOnly={newOnly} availableOnly={availableOnly} onNew={(value) => setValues("new", value ? ["true"] : [])}
           onAvailable={(value) => setValues("available", value ? ["true"] : [])} sort={sort}
           onSort={(value) => setValues("sort", value === "featured" ? [] : [value])}

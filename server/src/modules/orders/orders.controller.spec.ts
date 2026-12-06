@@ -30,7 +30,7 @@ describe('OrdersAdminController', () => {
   it('delegates order, payment, return, remark, and delivery-rate management', async () => {
     const orders = {
       listAll: vi.fn(), getById: vi.fn(), updateStatus: vi.fn(), updatePaymentStatus: vi.fn(),
-      addRemark: vi.fn(), updateReturnStatus: vi.fn(), listShippingRates: vi.fn(), saveShippingRate: vi.fn(),
+      addRemark: vi.fn(), updateReturnStatus: vi.fn(), listDeliveryAreas: vi.fn(), saveDeliveryArea: vi.fn(),
     };
     const controller = new OrdersAdminController(orders as unknown as OrdersService);
     const request = { authUserId: 'admin-id' } as never;
@@ -41,8 +41,8 @@ describe('OrdersAdminController', () => {
       controller.updatePayment('order-1', request, { status: 'PAID' }),
       controller.addRemark('order-1', request, { note: 'Confirmed by phone', isInternal: true }),
       controller.updateReturn('return-1', { status: 'APPROVED' }),
-      controller.listShippingRates(),
-      controller.saveShippingRate({ region: 'Dhaka', city: 'Dhaka', area: 'Gulshan', charge: '100', isActive: true }),
+      controller.listDeliveryAreas(),
+      controller.saveDeliveryArea({ division: 'Dhaka', district: 'Dhaka', thana: 'Gulshan', deliveryZone: 'INSIDE_DHAKA', shippingFee: '100', isDeliverable: true }),
     ]);
     expect(orders.listAll).toHaveBeenCalledWith({ page: 1, pageSize: 20 });
     expect(orders.getById).toHaveBeenCalledWith('order-1');
@@ -50,7 +50,7 @@ describe('OrdersAdminController', () => {
     expect(orders.updatePaymentStatus).toHaveBeenCalledWith('order-1', 'admin-id', { status: 'PAID' });
     expect(orders.addRemark).toHaveBeenCalledWith('order-1', 'admin-id', { note: 'Confirmed by phone', isInternal: true });
     expect(orders.updateReturnStatus).toHaveBeenCalledWith('return-1', { status: 'APPROVED' });
-    expect(orders.listShippingRates).toHaveBeenCalledOnce();
-    expect(orders.saveShippingRate).toHaveBeenCalledWith({ region: 'Dhaka', city: 'Dhaka', area: 'Gulshan', charge: '100', isActive: true });
+    expect(orders.listDeliveryAreas).toHaveBeenCalledOnce();
+    expect(orders.saveDeliveryArea).toHaveBeenCalledWith({ division: 'Dhaka', district: 'Dhaka', thana: 'Gulshan', deliveryZone: 'INSIDE_DHAKA', shippingFee: '100', isDeliverable: true });
   });
 });

@@ -12,6 +12,7 @@ export type ArCatalogRow = {
   dimensionsMm: number[];
   dimensionsVerified?: boolean;
   purchasable?: boolean;
+  stockQuantity?: number;
   price?: string;
   roomOptionIds?: string[];
   placement: string;
@@ -26,6 +27,7 @@ export type ArAsset = {
   dimensionsMm: [number, number, number];
   dimensionsVerified?: boolean;
   purchasable?: boolean;
+  stockQuantity?: number;
   price?: number;
   roomOptionIds?: string[];
   sourceId?: string;
@@ -78,6 +80,7 @@ export function catalogArAssets(rows: ArCatalogRow[] | null): ArAsset[] {
       dimensionsMm: [width, height, depth],
       dimensionsVerified: row.dimensionsVerified === true && row.dimensionsMm.every((value) => value <= 10_000),
       purchasable: row.purchasable === true,
+      stockQuantity: Number.isSafeInteger(row.stockQuantity) && (row.stockQuantity ?? 0) > 0 ? row.stockQuantity : 0,
       price: typeof row.price === "string" && Number.isFinite(Number(row.price)) && Number(row.price) > 0 ? Number(row.price) : undefined,
       roomOptionIds: Array.isArray(row.roomOptionIds) ? row.roomOptionIds.filter((id) => typeof id === "string") : [],
       placement: row.placement,
